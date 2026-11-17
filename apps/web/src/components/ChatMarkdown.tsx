@@ -104,6 +104,10 @@ import { AssistantCitationEmbed } from "./chat/AssistantCitationChip";
 import { MarkdownThreadLink, threadLinkOrigins } from "./chat/MarkdownThreadLink";
 import { artifactTemplateFromHastProperties } from "@t3tools/shared/codexArtifactTemplates";
 import {
+  MarkdownProjectActionLink,
+  parseProjectActionHref,
+} from "./chat/MarkdownProjectActionLink";
+import {
   decodeMarkdownLinkEscapes,
   renderCodexInlineDirectivesAsMarkdown,
 } from "../markdown/markdownText";
@@ -1651,6 +1655,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
       fileLinkChip,
       renderContextReference,
       windowsDrivePaths,
+      onRunShellCommand,
     } = use(ChatMarkdownRendererContext);
     const text = use(ChatMarkdownTextContext);
     const citation = href ? parseAssistantCitationHref(href) : null;
@@ -1680,6 +1685,18 @@ const CHAT_MARKDOWN_COMPONENTS = {
         />
       ) : (
         <span>{label ?? gt`Thread`}</span>
+      );
+    }
+    const actionId = href ? parseProjectActionHref(href) : null;
+    if (actionId) {
+      const written = hastPlainTextDeep(node);
+      return (
+        <MarkdownProjectActionLink
+          threadRef={threadRef}
+          actionId={actionId}
+          written={written && parseProjectActionHref(written) === null ? written : null}
+          onRunShellCommand={onRunShellCommand}
+        />
       );
     }
     const contextReference = href ? parseComposerContextHref(href) : null;
