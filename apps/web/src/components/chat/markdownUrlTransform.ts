@@ -7,6 +7,7 @@ import {
 import { parseThreadLinkHref } from "@t3tools/shared/threadLinks";
 
 import { isLocalEditorFileHref, rewriteMarkdownFileUriHref } from "../../markdown-links";
+import { parseOpenLinkHref } from "./markdownOpenLink";
 import { parseProjectActionHref } from "./MarkdownProjectActionLink";
 
 // react-markdown's defaultUrlTransform: relative URLs, and absolute ones with a safe protocol.
@@ -32,6 +33,7 @@ export function markdownUrlTransform(href: string) {
   if (parseComposerContextHref(href)) return href;
   if (parseThreadLinkHref(href)) return href;
   if (parseProjectActionHref(href)) return href;
+  if (parseOpenLinkHref(href)) return href;
   if (isWindowsDrivePathHref(href)) return href;
   if (isLocalEditorFileHref(href)) return href;
   if (parseMarkdownSandboxFileLink(href)) return href;
