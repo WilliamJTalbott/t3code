@@ -349,23 +349,22 @@ export function ComposerAttachmentMediaRow({
                   <XIcon />
                 </Button>
                 {ready ? (
-                  <Tooltip>
-                    <TooltipTrigger
-                      render={
-                        <Button
-                          variant="media-close"
-                          size="icon-xs"
-                          onClick={() => onAnnotateImage(image.id)}
-                          // oxlint-disable-next-line t3code/no-untranslated-copy -- maker fork: English-only
-                          aria-label={`Annotate ${image.name}`}
-                        />
-                      }
-                    >
-                      <PencilIcon />
-                    </TooltipTrigger>
-                    {/* oxlint-disable-next-line t3code/no-untranslated-copy -- maker fork: English-only */}
-                    <TooltipPopup side="right">Annotate</TooltipPopup>
-                  </Tooltip>
+                  <SharedTooltipTrigger
+                    render={
+                      <Button
+                        variant="media-close"
+                        size="icon-xs"
+                        onClick={() => onAnnotateImage(image.id)}
+                        // oxlint-disable-next-line t3code/no-untranslated-copy -- maker fork: English-only
+                        aria-label={`Annotate ${image.name}`}
+                      />
+                    }
+                    // oxlint-disable-next-line t3code/no-untranslated-copy -- maker fork: English-only
+                    label="Annotate"
+                    side="right"
+                  >
+                    <PencilIcon />
+                  </SharedTooltipTrigger>
                 ) : null}
               </span>
             </SnapShotAttachmentFrame>
