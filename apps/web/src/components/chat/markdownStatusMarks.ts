@@ -1,5 +1,6 @@
-// Maker patch (feat/status-marks): wraps ✓/✔, ✗/✘ and a leading ? so they
-// take the theme's success, destructive and warning colours.
+// Maker patch (feat/status-marks): wraps ✓/✔, ✗/✘ and a leading ? in the turn
+// report (what follows a reply's last ---) so they take the theme's success and
+// destructive colours and a fixed yellow.
 import "./markdownStatusMarks.css";
 
 type HastNode = {
@@ -65,5 +66,10 @@ export function rehypeStatusMarks() {
     }
     node.children = children;
   };
-  return visit;
+  return (root: HastNode): void => {
+    const nodes = root.children ?? [];
+    const lastBreak = nodes.findLastIndex((node) => node.tagName === "hr");
+    if (lastBreak === -1) return;
+    for (const node of nodes.slice(lastBreak + 1)) visit(node);
+  };
 }
