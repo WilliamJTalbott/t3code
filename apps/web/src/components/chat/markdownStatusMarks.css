@@ -1,4 +1,4 @@
-/* Maker patch (feat/status-marks): ✓/✗/? in agent replies, wrapped by rehypeStatusMarks. */
+/* Maker patch (feat/status-marks): ✓/✗/? in an agent reply's turn report, wrapped by rehypeStatusMarks. */
 .chat-markdown .chat-markdown-status-ok {
   color: var(--success);
 }
@@ -7,6 +7,11 @@
   color: var(--destructive);
 }
 
+/* A fixed yellow: themes' warning colours sit too close to their text to stand out. */
 .chat-markdown .chat-markdown-status-ask {
-  color: var(--warning);
+  color: #d97706;
+}
+
+.dark .chat-markdown .chat-markdown-status-ask {
+  color: #facc15;
 }
