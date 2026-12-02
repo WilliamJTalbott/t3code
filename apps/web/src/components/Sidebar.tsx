@@ -273,6 +273,7 @@ import { onNavigationBlocked } from "../lib/navigationBlockers";
 import { restoreFocusOnThreadReenter } from "../lib/terminalFocus";
 import { SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
 import { SidebarProjectScopeMenu } from "./sidebar/SidebarProjectScopeMenu";
+import { SidebarRefreshTitlesButton } from "./sidebar/SidebarRefreshTitlesButton";
 import {
   composerDraftHasUserContent,
   DraftId,
@@ -3761,6 +3762,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           >
             <SidebarThreadHeader
               hasProjects={projects.length > 0 || excludedIds.length > 0}
+              refreshTitles={
+                <SidebarRefreshTitlesButton
+                  threads={[...pinnedThreads, ...activeThreads, ...workingThreads]}
+                />
+              }
               projectScope={
                 <SidebarProjectScopeMenu
                   environments={environments}
