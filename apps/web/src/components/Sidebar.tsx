@@ -277,6 +277,7 @@ import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrom
 import { isSidebarUtilityPage } from "./sidebar/mainAppLocation";
 import { onNavigationBlocked } from "../lib/navigationBlockers";
 import { SidebarHeaderIconButton, SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
+import { SidebarRefreshTitlesButton } from "./sidebar/SidebarRefreshTitlesButton";
 import { TooltipScrollDismissArea } from "./ui/tooltip";
 import {
   composerDraftHasUserContent,
@@ -3292,6 +3293,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           <SidebarGroup className="z-[1]">
             <SidebarThreadHeader
               hasProjects={projectGroups.length > 0}
+              refreshTitles={
+                <SidebarRefreshTitlesButton
+                  threads={[...pinnedThreads, ...activeThreads, ...workingThreads]}
+                />
+              }
               projectScope={
                 <Combobox
                   items={projectScopeItems}
