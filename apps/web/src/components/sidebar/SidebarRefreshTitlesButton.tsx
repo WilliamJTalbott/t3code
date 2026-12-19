@@ -1,6 +1,7 @@
 /* oxlint-disable t3code/no-untranslated-copy -- maker fork: English-only, never sent upstream */
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
+import { useMessages } from "gt-react";
 import { useState } from "react";
 
 import { useConnectedEnvironmentIds } from "../../state/environments";
@@ -19,6 +20,7 @@ export function SidebarRefreshTitlesButton({
 }: {
   threads: ReadonlyArray<EnvironmentThreadShell>;
 }) {
+  const messages = useMessages();
   const [refreshing, setRefreshing] = useState(false);
   const operable = useEnvironmentsWithScope(
     useConnectedEnvironmentIds().map((environmentId) => ({ environmentId })),
@@ -43,7 +45,7 @@ export function SidebarRefreshTitlesButton({
     );
     setRefreshing(false);
     // The new names show in the list, so only failures need a message.
-    const toast = titleRegenerationToast(results);
+    const toast = titleRegenerationToast(results, messages);
     if (toast?.type === "error") toastManager.add(toast);
   };
 
