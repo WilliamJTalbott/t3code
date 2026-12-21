@@ -300,6 +300,7 @@ import * as WorkspaceEntries from "./workspace/WorkspaceEntries.ts";
 import * as WorkspaceFolders from "./workspace/WorkspaceFolders.ts";
 import * as LayoutCommandApprovalWrites from "./workspace/LayoutCommandApprovalWrites.ts";
 import * as TaskFolders from "./workspace/TaskFolders.ts";
+import * as LaneCli from "./lanes/LaneCli.ts";
 import * as KnownWorkspaces from "./workspace/KnownWorkspaces.ts";
 import * as WorkspaceFileSystem from "./workspace/WorkspaceFileSystem.ts";
 import { readWorkflowScript } from "./orchestration-v2/workflowScriptQuery.ts";
@@ -3531,6 +3532,7 @@ const layerWsRpc = (
         const workspaceEntries = yield* WorkspaceEntries.WorkspaceEntries;
         const workspaceFolders = yield* WorkspaceFolders.WorkspaceFolders;
         const taskFolders = yield* TaskFolders.TaskFolders;
+        const laneCli = yield* LaneCli.LaneCli;
         const layoutCommandApprovalWrites =
           yield* LayoutCommandApprovalWrites.LayoutCommandApprovalWrites;
         const workspaceFileSystem = yield* WorkspaceFileSystem.WorkspaceFileSystem;
@@ -5048,6 +5050,11 @@ const layerWsRpc = (
               Effect.flatMap((beforeCheckout) => gitWorkflow.switchRef(input, { beforeCheckout })),
               Effect.tap(() => vcsStatusBroadcaster.refreshAfterCheckout(input.cwd)),
             ),
+          [WS_METHODS.lanesList]: (input) => laneCli.list(input),
+          [WS_METHODS.lanesCreate]: (input) =>
+            laneCli.create(input).pipe(Effect.tap(() => refreshStatusForCwd(input.cwd))),
+          [WS_METHODS.lanesRemove]: (input) =>
+            laneCli.remove(input).pipe(Effect.tap(() => refreshStatusForCwd(input.cwd))),
           [WS_METHODS.vcsInit]: (input) =>
             vcsProvisioning
               .initRepository(input)
