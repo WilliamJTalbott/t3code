@@ -587,16 +587,16 @@ const RunContextSelector = memo(function RunContextSelector({
                 </span>
               </MenuItem>
             </MenuGroup>
-            <MenuSeparator />
           </>
         ) : null}
-        {showWorkspaceMenu ? (
+        {/* Lanes take the place of T3's own worktrees. */}
+        {showWorkspaceMenu && !lanes ? (
           <MenuGroup>
             <MenuGroupLabel>
               <T>Workspace</T>
             </MenuGroupLabel>
             <MenuRadioGroup
-              value={lanes && laneLabel ? "" : effectiveEnvMode}
+              value={effectiveEnvMode}
               onValueChange={(value) => {
                 if (value === "previous-worktree") {
                   onUsePreviousWorktree();
@@ -605,22 +605,20 @@ const RunContextSelector = memo(function RunContextSelector({
                 onEnvModeChange(value as EnvMode);
               }}
             >
-              {lanes ? null : (
-                <MenuRadioItem
-                  disabled={envModeLocked || forceNewWorktree}
-                  value="local"
-                  closeOnClick
-                >
-                  <span className="flex min-w-0 items-center gap-1.5">
-                    {activeWorktreePath ? (
-                      <FolderGitIcon className="size-3" />
-                    ) : (
-                      <FolderIcon className="size-3" />
-                    )}
-                    <MiddleTruncate value={resolveCurrentWorkspaceLabel(activeWorktreePath, m)} />
-                  </span>
-                </MenuRadioItem>
-              )}
+              <MenuRadioItem
+                disabled={envModeLocked || forceNewWorktree}
+                value="local"
+                closeOnClick
+              >
+                <span className="flex min-w-0 items-center gap-1.5">
+                  {activeWorktreePath ? (
+                    <FolderGitIcon className="size-3" />
+                  ) : (
+                    <FolderIcon className="size-3" />
+                  )}
+                  <MiddleTruncate value={resolveCurrentWorkspaceLabel(activeWorktreePath, m)} />
+                </span>
+              </MenuRadioItem>
               <MenuRadioItem disabled={envModeLocked} value="worktree" closeOnClick>
                 <span className="flex min-w-0 items-center gap-1.5">
                   <FolderGit2Icon className="size-3" />
