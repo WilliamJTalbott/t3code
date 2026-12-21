@@ -11828,6 +11828,16 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     // folder than this path. Resolving it once keeps Git, the folder deletion
     // in removeLinkedWorktree, and the leftover cleanup below on one directory.
     const target = path.resolve(input.cwd, input.path);
+    // Maker lanes (<parent>/.lanes/<repo>/<name>) belong to the `lane` command: only
+    // `lane rm` and `lane gc` remove them, never T3.
+    if (/[\\/]\.lanes[\\/][^\\/]+[\\/][a-z0-9][a-z0-9-]{0,39}[\\/]?$/.test(target)) {
+      return yield* new GitCommandError({
+        operation: "GitVcsDriver.removeWorktree",
+        command: "git",
+        cwd: input.cwd,
+        detail: "This is a lane: retire it with `lane rm`, not by removing its worktree.",
+      });
+    }
     yield* FiberMap.remove(indexRefreshes, target);
     const result = yield* removeLinkedWorktree({
       operation: "GitVcsDriver.removeWorktree",

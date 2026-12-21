@@ -37,6 +37,11 @@ function makeThread(overrides: Partial<Thread> = {}): Thread {
 }
 
 describe("getOrphanedWorktreePathForThread", () => {
+  it("never offers a lane's worktree: only `lane rm` or `lane gc` removes it", () => {
+    const threads = [makeThread({ worktreePath: "/Users/me/Projects/personal/.lanes/blog/draft" })];
+    expect(getOrphanedWorktreePathForThread(threads, ThreadId.make("thread-1"))).toBeNull();
+  });
+
   it("returns null when another thread links to the same worktree", () => {
     const threads = [
       makeThread({
