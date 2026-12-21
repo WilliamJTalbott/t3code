@@ -71,7 +71,7 @@ function CreateLaneDialog({
     list === null
       ? null
       : !list.available
-        ? gt`The lane command isn't installed on this machine.`
+        ? gt`Lanes aren't available on this machine: it needs the lane command and a T3 build with lanes.`
         : !list.recipe
           ? noRecipe
           : null;

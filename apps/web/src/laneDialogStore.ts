@@ -56,9 +56,10 @@ export function laneProjectRootForThread(thread: LaneMoveCandidate): string | nu
   if (isLanePath(thread.worktreePath)) return null;
   const project = readProject(scopeProjectRef(thread.environmentId, thread.projectId));
   if (!project || project.isScratch || !project.workspaceRoot) return null;
-  // Hidden once the project is known to have no `lane` or no recipe; unknown still offers it.
+  // Only once the project's machine has said it runs `lane` and the project has a recipe:
+  // opening the thread or a lane group reads that.
   const known = readProjectLanes(thread.environmentId, project.workspaceRoot);
-  if (known && (!known.available || !known.recipe)) return null;
+  if (!known?.available || !known.recipe) return null;
   return project.workspaceRoot;
 }
 
