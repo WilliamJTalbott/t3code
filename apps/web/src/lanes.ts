@@ -101,7 +101,7 @@ export function laneGroupOf(
   const lane = parseLanePath(thread.worktreePath);
   const id = thread.worktreePath ? laneGroupId(thread.worktreePath) : null;
   if (!lane || !id) return null;
-  return { id, name: lane.name, icon: { kind: "lucide", name: "train-track", color } };
+  return { id, name: lane.name, icon: { kind: "lucide", name: "folder", color } };
 }
 
 /**

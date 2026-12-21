@@ -15,7 +15,7 @@ import type {
   ThreadId,
 } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react";
-import { TrainTrackIcon } from "lucide-react";
+import { FolderIcon } from "lucide-react";
 
 import { type DraftId, useComposerDraftStore } from "../composerDraftStore";
 import { openLaneDialog } from "../laneDialogStore";
@@ -25,8 +25,8 @@ import { threadEnvironment } from "../state/threads";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { toastManager } from "./ui/toast";
 
-/** Lanes run side by side, like tracks. */
-export const LaneIcon = TrainTrackIcon;
+/** A lane is a folder of its own. */
+export const LaneIcon = FolderIcon;
 
 /** A workspace menu value that picks the lane `name`. */
 export const laneMenuValue = (name: string) => `lane:${name}`;

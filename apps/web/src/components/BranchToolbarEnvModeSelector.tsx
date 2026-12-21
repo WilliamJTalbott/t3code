@@ -79,8 +79,8 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
       label: lanes ? mainLaneLabel : resolveCurrentWorkspaceLabel(activeWorktreePath, m),
     },
     ...(lanes?.lanes ?? []).map((lane) => ({ value: laneMenuValue(lane.name), label: lane.name })),
-    { value: "worktree", label: resolveEnvModeLabel("worktree", m) },
-    ...(showPreviousWorktree && previousWorktreeLabel
+    ...(lanes ? [] : [{ value: "worktree", label: resolveEnvModeLabel("worktree", m) }]),
+    ...(!lanes && showPreviousWorktree && previousWorktreeLabel
       ? [{ value: PREVIOUS_WORKTREE_SELECT_VALUE, label: previousWorktreeLabel }]
       : []),
   ];
@@ -227,12 +227,12 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
               </span>
             </SelectItem>
           </SelectGroup>
-        ) : null}
-        <SelectGroup>
-          <SelectGroupLabel>
-            <T>Workspace</T>
-          </SelectGroupLabel>
-          {lanes ? null : (
+        ) : (
+          // Lanes take the place of T3's own worktrees.
+          <SelectGroup>
+            <SelectGroupLabel>
+              <T>Workspace</T>
+            </SelectGroupLabel>
             <SelectItem value="local" disabled={envLocked}>
               <span className="inline-flex items-center gap-1.5">
                 {activeWorktreePath ? (
@@ -243,19 +243,19 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
                 {resolveCurrentWorkspaceLabel(activeWorktreePath, m)}
               </span>
             </SelectItem>
-          )}
-          <SelectItem value="worktree" disabled={envLocked}>
-            <span className="inline-flex items-center gap-1.5">
-              <FolderGit2Icon className="size-3" />
-              {resolveEnvModeLabel("worktree", m)}
-            </span>
-          </SelectItem>
-          {showPreviousWorktree && previousWorktreeLabel ? (
-            <SelectItem value={PREVIOUS_WORKTREE_SELECT_VALUE}>
-              <PreviousWorktreeItemContent branch={previousWorktreeBranch} />
+            <SelectItem value="worktree" disabled={envLocked}>
+              <span className="inline-flex items-center gap-1.5">
+                <FolderGit2Icon className="size-3" />
+                {resolveEnvModeLabel("worktree", m)}
+              </span>
             </SelectItem>
-          ) : null}
-        </SelectGroup>
+            {showPreviousWorktree && previousWorktreeLabel ? (
+              <SelectItem value={PREVIOUS_WORKTREE_SELECT_VALUE}>
+                <PreviousWorktreeItemContent branch={previousWorktreeBranch} />
+              </SelectItem>
+            ) : null}
+          </SelectGroup>
+        )}
       </SelectPopup>
     </Select>
   );
