@@ -1,6 +1,6 @@
 import { ComposerSelectControl } from "./chat/ComposerControl";
 import { ComposerContextLabel } from "./ComposerContextLabel";
-import { FolderGit2Icon, FolderGitIcon, FolderIcon } from "lucide-react";
+import { FolderGit2Icon, FolderGitIcon, FolderIcon, PlusIcon } from "lucide-react";
 import { memo, type MouseEvent as ReactMouseEvent } from "react";
 import { T, useGT, useMessages } from "gt-react";
 
@@ -24,6 +24,13 @@ import { useAtomValue } from "@effect/atom-react";
 import { shortcutLabelForCommand } from "../keybindings";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
+import {
+  CREATE_LANE_MENU_VALUE,
+  LaneIcon,
+  type LaneWorkspace,
+  laneMenuValue,
+  laneOfMenuValue,
+} from "./useLaneWorkspace";
 
 const PREVIOUS_WORKTREE_SELECT_VALUE = "previous-worktree";
 
@@ -36,6 +43,8 @@ interface BranchToolbarEnvModeSelectorProps {
   previousWorktreeLabel?: string | null;
   previousWorktreeBranch?: string | null;
   onUsePreviousWorktree?: () => void;
+  /** The project's lanes, shown in place of "Current checkout"; null without lanes. */
+  lanes?: LaneWorkspace | null;
 }
 
 export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSelector({
@@ -47,6 +56,7 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
   previousWorktreeLabel,
   previousWorktreeBranch = null,
   onUsePreviousWorktree,
+  lanes = null,
 }: BranchToolbarEnvModeSelectorProps) {
   const gt = useGT();
   const m = useMessages();
@@ -56,11 +66,19 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
     "composer.workspace",
   );
   const showPreviousWorktree = Boolean(previousWorktreeLabel && onUsePreviousWorktree);
+  const mainLaneLabel = gt`Main lane`;
+  // In a lane, or on main with lanes: name the lane, not the checkout.
+  const laneLabel =
+    lanes && !forceNewWorktree
+      ? (lanes.current ?? (effectiveEnvMode === "local" ? mainLaneLabel : null))
+      : null;
+  const selectValue = lanes?.current ? laneMenuValue(lanes.current) : effectiveEnvMode;
   const envModeItems = [
     {
       value: "local",
-      label: resolveCurrentWorkspaceLabel(activeWorktreePath, m),
+      label: lanes ? mainLaneLabel : resolveCurrentWorkspaceLabel(activeWorktreePath, m),
     },
+    ...(lanes?.lanes ?? []).map((lane) => ({ value: laneMenuValue(lane.name), label: lane.name })),
     { value: "worktree", label: resolveEnvModeLabel("worktree", m) },
     ...(showPreviousWorktree && previousWorktreeLabel
       ? [{ value: PREVIOUS_WORKTREE_SELECT_VALUE, label: previousWorktreeLabel }]
@@ -73,13 +91,15 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
     }
   };
 
-  if (envLocked || forceNewWorktree) {
+  if (forceNewWorktree || (envLocked && !lanes)) {
     const lockedRow = (
       <span
         className="inline-flex h-7 min-w-0 items-center gap-1.5 border border-transparent px-1.75 font-normal text-muted-foreground/70 text-sm sm:h-6 sm:text-xs"
         data-composer-context-control
       >
-        {activeWorktreePath ? (
+        {laneLabel ? (
+          <LaneIcon className="size-3" />
+        ) : activeWorktreePath ? (
           <FolderGitIcon className="size-3" />
         ) : effectiveEnvMode === "worktree" ? (
           <FolderGit2Icon className="size-3" />
@@ -90,7 +110,7 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
           <bdi dir="ltr">
             {forceNewWorktree
               ? resolveEnvModeLabel("worktree", m)
-              : resolveLockedWorkspaceLabel(activeWorktreePath, effectiveEnvMode, m)}
+              : (laneLabel ?? resolveLockedWorkspaceLabel(activeWorktreePath, effectiveEnvMode, m))}
           </bdi>
         </ComposerContextLabel>
       </span>
@@ -115,8 +135,22 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
   return (
     <Select
       modal={false}
-      value={effectiveEnvMode}
+      value={selectValue}
       onValueChange={(value: string | null) => {
+        if (value === null || value === selectValue) return;
+        if (value === CREATE_LANE_MENU_VALUE) {
+          lanes?.create();
+          return;
+        }
+        const lane = laneOfMenuValue(value);
+        if (lane !== null) {
+          lanes?.pick(lane);
+          return;
+        }
+        if (lanes?.current && value === "local") {
+          lanes.pick(null);
+          return;
+        }
         if (value === PREVIOUS_WORKTREE_SELECT_VALUE) {
           onUsePreviousWorktree?.();
           return;
@@ -138,14 +172,17 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
         }
         label={
           <>
-            {effectiveEnvMode === "worktree"
-              ? resolveEnvModeLabel("worktree", m)
-              : resolveCurrentWorkspaceLabel(activeWorktreePath, m)}
+            {laneLabel ??
+              (effectiveEnvMode === "worktree"
+                ? resolveEnvModeLabel("worktree", m)
+                : resolveCurrentWorkspaceLabel(activeWorktreePath, m))}
             {shortcutLabel ? ` · ${shortcutLabel}` : null}
           </>
         }
       >
-        {effectiveEnvMode === "worktree" ? (
+        {laneLabel ? (
+          <LaneIcon className="size-3" />
+        ) : effectiveEnvMode === "worktree" ? (
           <FolderGit2Icon className="size-3" />
         ) : activeWorktreePath ? (
           <FolderGitIcon className="size-3" />
@@ -161,21 +198,53 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
         {...composerFloatingLayerProps}
         className={showPreviousWorktree ? "w-[min(21rem,calc(100vw-2rem))]" : undefined}
       >
+        {lanes ? (
+          <SelectGroup>
+            <SelectGroupLabel>
+              <T>Lanes</T>
+            </SelectGroupLabel>
+            <SelectItem value="local">
+              <span className="inline-flex items-center gap-1.5">
+                <LaneIcon className="size-3" />
+                {mainLaneLabel}
+              </span>
+            </SelectItem>
+            {lanes.lanes.map((lane) => (
+              <SelectItem key={lane.name} value={laneMenuValue(lane.name)}>
+                <span className="inline-flex min-w-0 items-center gap-1.5">
+                  <LaneIcon className="size-3" />
+                  <span className="min-w-0 truncate">{lane.name}</span>
+                  {lane.changes > 0 ? (
+                    <span className="text-muted-foreground text-xs">±{lane.changes}</span>
+                  ) : null}
+                </span>
+              </SelectItem>
+            ))}
+            <SelectItem value={CREATE_LANE_MENU_VALUE}>
+              <span className="inline-flex items-center gap-1.5">
+                <PlusIcon className="size-3" />
+                <T>Create lane…</T>
+              </span>
+            </SelectItem>
+          </SelectGroup>
+        ) : null}
         <SelectGroup>
           <SelectGroupLabel>
             <T>Workspace</T>
           </SelectGroupLabel>
-          <SelectItem value="local">
-            <span className="inline-flex items-center gap-1.5">
-              {activeWorktreePath ? (
-                <FolderGitIcon className="size-3" />
-              ) : (
-                <FolderIcon className="size-3" />
-              )}
-              {resolveCurrentWorkspaceLabel(activeWorktreePath, m)}
-            </span>
-          </SelectItem>
-          <SelectItem value="worktree">
+          {lanes ? null : (
+            <SelectItem value="local" disabled={envLocked}>
+              <span className="inline-flex items-center gap-1.5">
+                {activeWorktreePath ? (
+                  <FolderGitIcon className="size-3" />
+                ) : (
+                  <FolderIcon className="size-3" />
+                )}
+                {resolveCurrentWorkspaceLabel(activeWorktreePath, m)}
+              </span>
+            </SelectItem>
+          )}
+          <SelectItem value="worktree" disabled={envLocked}>
             <span className="inline-flex items-center gap-1.5">
               <FolderGit2Icon className="size-3" />
               {resolveEnvModeLabel("worktree", m)}
