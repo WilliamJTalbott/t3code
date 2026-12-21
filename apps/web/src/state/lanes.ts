@@ -43,6 +43,14 @@ export interface ProjectLanes {
 }
 
 const EMPTY: ProjectLanes = { list: null, loading: false };
+const UNAVAILABLE: LanesListResult = {
+  available: false,
+  recipe: false,
+  policy: "manual",
+  lanesDir: null,
+  mainUrl: null,
+  lanes: [],
+};
 const entries = new Map<string, ProjectLanes>();
 const listeners = new Set<() => void>();
 const inFlight = new Map<string, Promise<void>>();
@@ -68,7 +76,13 @@ function refreshProjectLanes(environmentId: EnvironmentId, cwd: string): Promise
     inFlight.delete(key);
     const previous = entries.get(key) ?? EMPTY;
     setEntry(key, {
-      list: result._tag === "Success" ? result.value : previous.list,
+      list:
+        result._tag === "Success"
+          ? result.value
+          : // A server without the lane RPCs (a stock T3, like the NOID box) fails every list,
+            // so a first failure counts as no lanes there. A later one, such as a dropped
+            // connection, keeps the last good list.
+            (previous.list ?? (isAtomCommandInterrupted(result) ? null : UNAVAILABLE)),
       loading: false,
     });
   });
