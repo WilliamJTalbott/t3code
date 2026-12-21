@@ -198,9 +198,10 @@ function RetireLaneDialog({
   close: () => void;
 }) {
   const gt = useGT();
-  const { archiveThread } = useThreadActions();
+  const { settleThread } = useThreadActions();
   const { lane, threads } = request;
-  const [force, setForce] = useState(lane.changes > 0);
+  // Retiring ends the lane's work: its changes and branch go too, merged or not.
+  const loses = lane.changes > 0 || lane.ahead > 0;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const working = threads.filter((thread) => !threadRuntimeCanArchive(thread.runtime));
@@ -213,20 +214,16 @@ function RetireLaneDialog({
     }
     setBusy(true);
     setError(null);
-    const result = await removeLane(request.environmentId, request.cwd, lane.name, force);
+    // --force: an older `lane` refuses a dirty lane without it.
+    const result = await removeLane(request.environmentId, request.cwd, lane.name, true);
     if (!result.ok) {
       setBusy(false);
       if (result.failure === "interrupted") return;
-      if (result.failure === "has_changes") {
-        setForce(true);
-        setError(gt`The lane has uncommitted changes. Retire it anyway to discard them.`);
-        return;
-      }
       setError(result.message);
       return;
     }
     for (const thread of threads) {
-      await archiveThread(scopeThreadRef(thread.environmentId, thread.id));
+      await settleThread(scopeThreadRef(thread.environmentId, thread.id));
     }
     toastManager.add({ type: "success", title: gt`Lane ${lane.name} retired` });
     close();
@@ -235,7 +232,6 @@ function RetireLaneDialog({
   const facts = [
     lane.changes > 0 ? gt`${String(lane.changes)} uncommitted changes` : null,
     lane.ahead > 0 ? gt`${String(lane.ahead)} commits not in the base branch` : null,
-    lane.pr ? gt`PR ${lane.pr}` : null,
   ].filter((fact) => fact !== null);
 
   return (
@@ -261,19 +257,22 @@ function RetireLaneDialog({
               </span>
             </DialogTitle>
             <DialogDescription>
-              {gt`Runs the lane recipe's teardown, removes the worktree, and deletes the branch if its work is merged or empty.`}
-              {threads.length > 0
-                ? ` ${gt`Its ${String(threads.length)} threads are archived.`}`
-                : null}
+              {gt`Runs the lane recipe's teardown, then deletes the lane's worktree and its branch ${lane.name}.`}
+              {threads.length > 0 ? ` ${gt`Its threads move to Settled.`}` : null}
             </DialogDescription>
           </DialogHeader>
           <DialogPanel>
             {facts.length > 0 ? (
-              <ul className="list-disc ps-5 text-sm">
-                {facts.map((fact) => (
-                  <li key={fact}>{fact}</li>
-                ))}
-              </ul>
+              <>
+                <p className="text-sm">
+                  <T>These are deleted with it:</T>
+                </p>
+                <ul className="mt-1 list-disc ps-5 text-sm">
+                  {facts.map((fact) => (
+                    <li key={fact}>{fact}</li>
+                  ))}
+                </ul>
+              </>
             ) : (
               <p className="text-muted-foreground text-sm">
                 <T>Nothing unsaved in this lane.</T>
@@ -291,10 +290,10 @@ function RetireLaneDialog({
             </Button>
             <Button
               type="submit"
-              variant={force ? "destructive" : "default"}
+              variant={loses ? "destructive" : "default"}
               disabled={busy || working.length > 0}
             >
-              {force ? gt`Discard and retire` : gt`Retire lane`}
+              <T>Retire lane</T>
             </Button>
           </DialogFooter>
         </form>
