@@ -44,6 +44,7 @@ import {
   Undo2Icon,
   UngroupIcon,
   GitBranchMinusIcon,
+  PlaneLandingIcon,
 } from "lucide-react";
 import { cn } from "~/lib/utils";
 import { isLaneGroupId, parseLanePath } from "../../lanes";
@@ -336,13 +337,14 @@ export function SidebarThreadGroup(props: {
   const { list: laneList } = useProjectLanes(laneRef ? environmentId : null, laneCwd);
   const lane = laneRef ? (laneList?.lanes.find((l) => l.name === laneRef.name) ?? null) : null;
   const laneGone = laneRef !== null && laneList !== null && lane === null;
-  const retireLane = () => {
+  const openLaneAction = (kind: "retire" | "land") => {
     if (!lane || !laneCwd || !lanePath) return;
     openLaneDialog({
-      kind: "retire",
+      kind,
       environmentId,
       cwd: laneCwd,
       lane,
+      landMode: laneList?.land ?? "squash",
       threads: readThreadShells().filter(
         (thread) =>
           thread.environmentId === environmentId &&
@@ -638,10 +640,20 @@ export function SidebarThreadGroup(props: {
           )}
           <MenuSeparator />
           {laneRef ? (
-            <MenuItem variant="destructive" disabled={!props.canEdit || !lane} onClick={retireLane}>
-              <GitBranchMinusIcon />
-              <T>Retire lane…</T>
-            </MenuItem>
+            <>
+              <MenuItem disabled={!props.canEdit || !lane} onClick={() => openLaneAction("land")}>
+                <PlaneLandingIcon />
+                <T>Land lane…</T>
+              </MenuItem>
+              <MenuItem
+                variant="destructive"
+                disabled={!props.canEdit || !lane}
+                onClick={() => openLaneAction("retire")}
+              >
+                <GitBranchMinusIcon />
+                <T>Retire lane…</T>
+              </MenuItem>
+            </>
           ) : (
             <>
               <MenuItem disabled={!props.canEdit} onClick={() => props.onEdit("rename")}>

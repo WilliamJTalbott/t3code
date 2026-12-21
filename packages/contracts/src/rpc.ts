@@ -10,6 +10,8 @@ import {
   LaneCommandError,
   LaneCreateInput,
   LaneCreateResult,
+  LaneLandInput,
+  LaneLandResult,
   LaneRemoveInput,
   LanesListInput,
   LanesListResult,
@@ -623,6 +625,7 @@ export const WS_METHODS = {
   lanesList: "lanes.list",
   lanesCreate: "lanes.create",
   lanesRemove: "lanes.remove",
+  lanesLand: "lanes.land",
 
   gitRunStackedAction: "git.runStackedAction",
   gitResolvePullRequest: "git.resolvePullRequest",
@@ -2208,6 +2211,12 @@ const WsLanesCreateRpc = Rpc.make(WS_METHODS.lanesCreate, {
   error: Schema.Union([LaneCommandError, EnvironmentAuthorizationError]),
 });
 
+const WsLanesLandRpc = Rpc.make(WS_METHODS.lanesLand, {
+  payload: LaneLandInput,
+  success: LaneLandResult,
+  error: Schema.Union([LaneCommandError, EnvironmentAuthorizationError]),
+});
+
 const WsLanesRemoveRpc = Rpc.make(WS_METHODS.lanesRemove, {
   payload: LaneRemoveInput,
   error: Schema.Union([LaneCommandError, EnvironmentAuthorizationError]),
@@ -3060,6 +3069,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsLanesListRpc,
   WsLanesCreateRpc,
   WsLanesRemoveRpc,
+  WsLanesLandRpc,
   WsReviewGetBranchCommitsRpc,
   WsReviewGetDiffPreviewRpc,
   WsReviewGetDiffFileContentsRpc,

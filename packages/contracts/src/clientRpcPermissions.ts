@@ -88,6 +88,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.lanesList]: AuthTerminalOperateScope,
   [WS_METHODS.lanesCreate]: AuthTerminalOperateScope,
   [WS_METHODS.lanesRemove]: AuthTerminalOperateScope,
+  [WS_METHODS.lanesLand]: AuthTerminalOperateScope,
 
   // Starts an agent session on this environment that can read its logs and database.
   [WS_METHODS.serverPrepareTriage]: AuthOrchestrationOperateScope,

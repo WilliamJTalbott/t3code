@@ -5055,6 +5055,8 @@ const layerWsRpc = (
             laneCli.create(input).pipe(Effect.tap(() => refreshStatusForCwd(input.cwd))),
           [WS_METHODS.lanesRemove]: (input) =>
             laneCli.remove(input).pipe(Effect.tap(() => refreshStatusForCwd(input.cwd))),
+          [WS_METHODS.lanesLand]: (input) =>
+            laneCli.land(input).pipe(Effect.ensuring(refreshStatusForCwd(input.cwd))),
           [WS_METHODS.vcsInit]: (input) =>
             vcsProvisioning
               .initRepository(input)
