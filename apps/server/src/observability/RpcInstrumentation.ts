@@ -264,6 +264,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.lanesList]: "vcs",
   [WS_METHODS.lanesCreate]: "vcs",
   [WS_METHODS.lanesRemove]: "vcs",
+  [WS_METHODS.lanesLand]: "vcs",
   [WS_METHODS.reviewGetBranchCommits]: "review",
   [WS_METHODS.reviewGetDiffPreview]: "review",
   [WS_METHODS.reviewGetDiffFileContents]: "review",

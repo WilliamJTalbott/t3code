@@ -8,6 +8,7 @@ import {
   type EnvironmentId,
   type LaneCommandFailure,
   type LaneCreateResult,
+  type LaneLandResult,
   type LanesListResult,
   WS_METHODS,
 } from "@t3tools/contracts";
@@ -34,6 +35,10 @@ const lanesEnvironment = {
   remove: createEnvironmentRpcCommand(connectionAtomRuntime, {
     label: "environment-data:lanes:remove",
     tag: WS_METHODS.lanesRemove,
+  }),
+  land: createEnvironmentRpcCommand(connectionAtomRuntime, {
+    label: "environment-data:lanes:land",
+    tag: WS_METHODS.lanesLand,
   }),
 };
 
@@ -182,6 +187,26 @@ export async function removeLane(
   );
   void refreshProjectLanes(environmentId, cwd);
   if (result._tag === "Success") return { ok: true, value: undefined };
+  if (isAtomCommandInterrupted(result)) {
+    return { ok: false, failure: "interrupted", message: "" };
+  }
+  return { ok: false, ...failureOf(result) };
+}
+
+export async function landLane(
+  environmentId: EnvironmentId,
+  cwd: string,
+  name: string,
+  message: string | null,
+): Promise<LaneActionResult<LaneLandResult>> {
+  const result = await runAtomCommand(
+    appAtomRegistry,
+    lanesEnvironment.land,
+    { environmentId, input: { cwd, name, ...(message ? { message } : {}) } },
+    { reportFailure: false },
+  );
+  void refreshProjectLanes(environmentId, cwd);
+  if (result._tag === "Success") return { ok: true, value: result.value };
   if (isAtomCommandInterrupted(result)) {
     return { ok: false, failure: "interrupted", message: "" };
   }

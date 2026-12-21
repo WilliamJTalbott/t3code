@@ -1,5 +1,5 @@
 /**
- * Lanes (Maker fork): the dialogs that create and retire a lane. Both run the user's `lane`
+ * Lanes (Maker fork): the dialogs that create, land and retire a lane. Both run the user's `lane`
  * command on the project's machine; T3 never makes or deletes a lane's folder itself.
  */
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
@@ -8,7 +8,7 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { LaneCreateResult } from "@t3tools/contracts";
 import { T, useGT, useMessages } from "gt-react";
-import { GitBranchIcon, GitBranchMinusIcon } from "lucide-react";
+import { GitBranchIcon, GitBranchMinusIcon, PlaneLandingIcon } from "lucide-react";
 import { useState } from "react";
 
 import { useThreadActions } from "../hooks/useThreadActions";
@@ -18,7 +18,7 @@ import {
   type LaneDialogRequest as Request,
   useLaneDialogRequest,
 } from "../laneDialogStore";
-import { createLane, removeLane, useProjectLanes } from "../state/lanes";
+import { createLane, landLane, removeLane, useProjectLanes } from "../state/lanes";
 import { threadEnvironment } from "../state/threads";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { DialogWindow } from "./DialogWindow";
@@ -43,6 +43,8 @@ export function LaneDialogHost() {
     <DialogWindow key={request.key} onWindowClosed={close}>
       {request.kind === "create" ? (
         <CreateLaneDialog request={request} close={close} />
+      ) : request.kind === "land" ? (
+        <LandLaneDialog request={request} close={close} />
       ) : (
         <RetireLaneDialog request={request} close={close} />
       )}
@@ -190,13 +192,150 @@ function CreateLaneDialog({
   );
 }
 
-function RetireLaneDialog({
-  request,
-  close,
-}: {
-  request: Extract<Request, { kind: "retire" }>;
-  close: () => void;
-}) {
+type LaneActionRequest = Exclude<Request, { kind: "create" }>;
+
+/** What `lane land` names a squash commit without a message. */
+const defaultSubject = (name: string) => {
+  const words = name.replaceAll("-", " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
+function LandLaneDialog({ request, close }: { request: LaneActionRequest; close: () => void }) {
+  const gt = useGT();
+  const { settleThread } = useThreadActions();
+  const { lane, threads, landMode } = request;
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<{ text: string; hint: string | null } | null>(null);
+  const working = threads.filter((thread) => !threadRuntimeCanArchive(thread.runtime));
+  const blocked =
+    working.length > 0
+      ? gt`Stop the lane's working threads first.`
+      : lane.changes > 0
+        ? gt`The lane has ${String(lane.changes)} uncommitted changes. Commit what should land first, or ask the lane's agent to land it.`
+        : null;
+
+  const submit = async () => {
+    if (busy || blocked) return;
+    setBusy(true);
+    setError(null);
+    const result = await landLane(
+      request.environmentId,
+      request.cwd,
+      lane.name,
+      landMode === "squash" && message.trim() ? message.trim() : null,
+    );
+    if (!result.ok) {
+      setBusy(false);
+      if (result.failure === "interrupted") return;
+      setError({
+        text: result.message,
+        hint:
+          result.failure === "conflicts"
+            ? gt`Ask the agent in one of the lane's threads to land it: it resolves the conflicts and finishes. Or resolve them yourself and land again.`
+            : result.failure === "check_failed"
+              ? gt`Fix the failure in the lane, commit, and land again.`
+              : null,
+      });
+      return;
+    }
+    const landed = result.value;
+    if (landed.outcome === "pr") {
+      toastManager.add({
+        type: "success",
+        title: gt`Opened a pull request for ${lane.name}`,
+        description: landed.prUrl ?? landed.detail,
+      });
+    } else {
+      for (const thread of threads) {
+        await settleThread(scopeThreadRef(thread.environmentId, thread.id));
+      }
+      toastManager.add({
+        type: "success",
+        title:
+          landed.outcome === "landed"
+            ? gt`Lane ${lane.name} landed`
+            : gt`Lane ${lane.name} had nothing to land and is retired`,
+        description: landed.detail.split("\n")[0] ?? "",
+      });
+    }
+    close();
+  };
+
+  const description =
+    landMode === "pr"
+      ? gt`Checks the lane with verify, pushes its branch and opens a pull request. The lane stays until the PR merges.`
+      : landMode === "rebase"
+        ? gt`Puts the lane's commits on top of the latest main, checks them with verify, moves main forward and pushes it, then retires the lane.`
+        : gt`Squashes the lane's work into one commit on top of the latest main, checks it with verify, moves main forward and pushes it, then retires the lane.`;
+
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !busy) close();
+      }}
+    >
+      <DialogPopup className="sm:max-w-md">
+        <form
+          className="flex min-h-0 flex-col"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void submit();
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>
+              <span className="flex items-center gap-2">
+                <PlaneLandingIcon className="size-4" />
+                {gt`Land lane ${lane.name}`}
+              </span>
+            </DialogTitle>
+            <DialogDescription>{description}</DialogDescription>
+          </DialogHeader>
+          <DialogPanel>
+            <p className="text-sm">
+              {lane.ahead > 0
+                ? gt`${String(lane.ahead)} commits to land.`
+                : gt`Nothing to land: the lane's work is already in main. Landing retires it.`}
+            </p>
+            {landMode === "squash" && lane.ahead > 0 ? (
+              <label className="mt-3 block space-y-1.5">
+                <span className="text-muted-foreground text-xs">
+                  <T>Commit message</T>
+                </span>
+                <Input
+                  value={message}
+                  placeholder={defaultSubject(lane.name)}
+                  disabled={busy}
+                  onChange={(event) => setMessage(event.target.value)}
+                />
+              </label>
+            ) : null}
+            {blocked || error ? (
+              <div className="mt-2 space-y-1 text-xs">
+                <p className="whitespace-pre-wrap text-destructive-foreground">
+                  {error?.text ?? blocked}
+                </p>
+                {error?.hint ? <p className="text-muted-foreground">{error.hint}</p> : null}
+              </div>
+            ) : null}
+          </DialogPanel>
+          <DialogFooter>
+            <Button type="button" variant="outline" disabled={busy} onClick={close}>
+              <T>Cancel</T>
+            </Button>
+            <Button type="submit" disabled={busy || blocked !== null}>
+              {busy ? gt`Landing…` : landMode === "pr" ? gt`Open pull request` : gt`Land lane`}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogPopup>
+    </Dialog>
+  );
+}
+
+function RetireLaneDialog({ request, close }: { request: LaneActionRequest; close: () => void }) {
   const gt = useGT();
   const { settleThread } = useThreadActions();
   const { lane, threads } = request;

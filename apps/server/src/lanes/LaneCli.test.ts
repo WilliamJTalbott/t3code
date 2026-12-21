@@ -98,3 +98,37 @@ it.effect("tells a missing recipe and a dirty lane apart from other failures", (
     ),
   ),
 );
+
+it.effect("reports how a lane landed, and why landing stopped", () =>
+  Effect.gen(function* () {
+    const lanes = yield* LaneCli.LaneCli;
+    const landed = yield* lanes.land({ cwd: "/p/blog", name: "done" });
+    expect(landed).toEqual({
+      outcome: "landed",
+      prUrl: null,
+      detail: "landed done in main (5df1f10, squash)\nremoved lane done and its branch",
+    });
+    const pr = yield* lanes.land({ cwd: "/p/blog", name: "review", message: "Add review" });
+    expect(pr.outcome).toBe("pr");
+    expect(pr.prUrl).toBe("https://github.com/me/blog/pull/7");
+    const conflicts = yield* Effect.flip(lanes.land({ cwd: "/p/blog", name: "clash" }));
+    expect(conflicts.failure).toBe("conflicts");
+    const check = yield* Effect.flip(lanes.land({ cwd: "/p/blog", name: "broken" }));
+    expect(check.failure).toBe("check_failed");
+  }).pipe(
+    withLane((args) => {
+      if (args[1] === "done")
+        return output(
+          0,
+          "",
+          "lane: landed done in main (5df1f10, squash)\nlane: removed lane done and its branch\n",
+        );
+      if (args[1] === "review") {
+        expect(args).toEqual(["land", "review", "-m", "Add review"]);
+        return output(0, "https://github.com/me/blog/pull/7\n", "lane: pushed review\n");
+      }
+      if (args[1] === "clash") return output(4, "", "lane: stopped on conflicts in: a.txt\n");
+      return output(5, "", "lane: verify failed in broken\n");
+    }),
+  ),
+);

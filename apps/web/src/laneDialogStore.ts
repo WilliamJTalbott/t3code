@@ -25,10 +25,12 @@ export type LaneDialogRequest =
       readonly onCreated?: (lane: LaneCreateResult) => Promise<string | null> | string | null;
     }
   | {
-      readonly kind: "retire";
+      readonly kind: "retire" | "land";
       readonly environmentId: EnvironmentId;
       readonly cwd: string;
       readonly lane: LaneInfo;
+      /** How `lane land` lands in this project: squash, rebase or pr. */
+      readonly landMode: string;
       readonly threads: readonly EnvironmentThreadShell[];
     };
 

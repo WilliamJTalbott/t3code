@@ -6,6 +6,8 @@ import {
   LaneCreateResult,
   LanesListResult,
   type LaneCreateInput,
+  type LaneLandInput,
+  type LaneLandResult,
   type LaneRemoveInput,
   type LanesListInput,
 } from "@t3tools/contracts";
@@ -21,6 +23,12 @@ import * as ProcessRunner from "../processRunner.ts";
 const LANE_COMMAND = "lane";
 /** Exit status `lane` uses when the project has no recipe yet. */
 const NO_RECIPE_EXIT = 3;
+/** Exit statuses of `lane land`. */
+const LAND_FAILURES: Partial<Record<number, LaneCommandError["failure"]>> = {
+  4: "conflicts",
+  5: "check_failed",
+  6: "main_busy",
+};
 const LIST_TIMEOUT: Duration.Input = "60 seconds";
 // Setup may install dependencies.
 const CHANGE_TIMEOUT: Duration.Input = "15 minutes";
@@ -44,6 +52,7 @@ export class LaneCli extends Context.Service<
     readonly list: (input: LanesListInput) => Effect.Effect<LanesListResult, LaneCommandError>;
     readonly create: (input: LaneCreateInput) => Effect.Effect<LaneCreateResult, LaneCommandError>;
     readonly remove: (input: LaneRemoveInput) => Effect.Effect<void, LaneCommandError>;
+    readonly land: (input: LaneLandInput) => Effect.Effect<LaneLandResult, LaneCommandError>;
   }
 >()("t3/lanes/LaneCli") {}
 
@@ -90,14 +99,13 @@ const make = Effect.gen(function* () {
       Effect.flatMap((output) => {
         if (output.code === 0) return Effect.succeed(output);
         const detail = laneMessage(output.stderr) || `lane ${args[0]} failed`;
+        const landFailure = output.code === null ? undefined : LAND_FAILURES[output.code];
         return Effect.fail(
           new LaneCommandError({
             failure:
               output.code === NO_RECIPE_EXIT
                 ? "no_recipe"
-                : /uncommitted changes/.test(detail)
-                  ? "has_changes"
-                  : "failed",
+                : (landFailure ?? (/uncommitted changes/.test(detail) ? "has_changes" : "failed")),
             detail,
           }),
         );
@@ -143,7 +151,23 @@ const make = Effect.gen(function* () {
     );
   });
 
-  return LaneCli.of({ list, create, remove });
+  const land: LaneCli["Service"]["land"] = Effect.fn("LaneCli.land")(function* (input) {
+    const output = yield* run(
+      input.cwd,
+      ["land", input.name, ...(input.message ? ["-m", input.message] : [])],
+      // Landing runs the project's verify.
+      CHANGE_TIMEOUT,
+    );
+    const detail = laneMessage(output.stderr);
+    const prUrl = /^https?:\/\/\S+$/.exec(lastLine(output.stdout))?.[0] ?? null;
+    return {
+      outcome: prUrl ? "pr" : /^landed /m.test(detail) ? "landed" : "nothing",
+      prUrl,
+      detail,
+    } as const;
+  });
+
+  return LaneCli.of({ list, create, remove, land });
 });
 
 export const layer = Layer.effect(LaneCli, make);

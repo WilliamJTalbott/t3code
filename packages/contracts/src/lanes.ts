@@ -41,6 +41,8 @@ export const LanesListResult = Schema.Struct({
   available: Schema.Boolean,
   recipe: Schema.Boolean,
   policy: Schema.String,
+  /** How `lane land` lands: "squash", "rebase" or "pr". Missing from an older `lane`. */
+  land: Schema.optional(Schema.String),
   lanesDir: Schema.NullOr(Schema.String),
   mainUrl: Schema.NullOr(Schema.String),
   lanes: Schema.Array(LaneInfo),
@@ -66,10 +68,33 @@ export const LaneRemoveInput = Schema.Struct({
 });
 export type LaneRemoveInput = typeof LaneRemoveInput.Type;
 
+export const LaneLandInput = Schema.Struct({
+  cwd: TrimmedNonEmptyString,
+  name: LaneName,
+  /** The squash commit's message; `lane` names it after the lane without one. */
+  message: Schema.optional(TrimmedNonEmptyString),
+});
+export type LaneLandInput = typeof LaneLandInput.Type;
+
+export const LaneLandResult = Schema.Struct({
+  /** landed: in main, lane retired. pr: pushed with a PR, lane kept. nothing: nothing to land, retired. */
+  outcome: Schema.Literals(["landed", "pr", "nothing"]),
+  prUrl: Schema.NullOr(Schema.String),
+  /** `lane`'s report, e.g. "landed toast in main (5df1f10, squash)". */
+  detail: Schema.String,
+});
+export type LaneLandResult = typeof LaneLandResult.Type;
+
 export const LaneCommandFailure = Schema.Literals([
   "not_installed",
   "no_recipe",
   "has_changes",
+  /** Landing stopped on conflicts; the rebase waits in the lane. */
+  "conflicts",
+  /** Landing's `verify` failed. */
+  "check_failed",
+  /** Main's checkout can't take the work (changes in the way, or diverged from origin). */
+  "main_busy",
   "failed",
 ]);
 export type LaneCommandFailure = typeof LaneCommandFailure.Type;
