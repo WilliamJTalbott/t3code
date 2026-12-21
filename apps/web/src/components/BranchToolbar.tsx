@@ -66,6 +66,7 @@ import { BranchToolbarEnvironmentSelector } from "./BranchToolbarEnvironmentSele
 import { openAddProjectToMachine } from "./AddProjectToMachineDialog";
 import { type AddProjectTarget, useAddProjectTargets } from "../hooks/useAddProjectTargets";
 import { BranchToolbarEnvModeSelector } from "./BranchToolbarEnvModeSelector";
+import { LanePicker } from "./LanePicker";
 import { PreviousWorktreeItemContent } from "./PreviousWorktreeItemContent";
 import { WorktreeRepositoriesControl } from "./WorktreeRepositoriesControl";
 import { useWorktreeBaseBranch } from "../worktreeRepositoryChoiceStore";
@@ -970,6 +971,18 @@ export const BranchToolbar = memo(function BranchToolbar({
         </div>
       ) : null}
 
+      {showGitControls && !forceNewWorktree ? (
+        <LanePicker
+          environmentId={environmentId}
+          threadId={threadId}
+          draftId={draftId}
+          projectId={projectId}
+          workspaceRoot={activeProject.workspaceRoot}
+          worktreePath={activeWorktreePath}
+          isServerThread={isServerThread}
+          locked={envLocked}
+        />
+      ) : null}
       {offersRepositoryChoice ? (
         <WorktreeRepositoriesControl
           project={activeProject}

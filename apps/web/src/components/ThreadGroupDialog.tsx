@@ -19,6 +19,7 @@ import { lazy, Suspense, useState } from "react";
 import { create } from "zustand";
 
 import { environmentCatalog } from "../connection/catalog";
+import { isLaneGroupId } from "../lanes";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { readEnvironmentThreadGroupsEnabled, readThreadShells } from "../state/entities";
 import { environmentThreadShells, threadEnvironment, threadFamilies } from "../state/threads";
@@ -71,7 +72,10 @@ type GroupChange = { readonly thread: Thread; readonly group: ThreadGroup | null
 
 /** The changes that take each grouped thread out of its group. */
 export function ungrouped(threads: readonly Thread[]): GroupChange[] {
-  return threads.flatMap((thread) => (thread.group ? [{ thread, group: null }] : []));
+  // A lane's group is derived from the thread's folder, not stored, so there is nothing to undo.
+  return threads.flatMap((thread) =>
+    thread.group && !isLaneGroupId(thread.group.id) ? [{ thread, group: null }] : [],
+  );
 }
 
 /**
@@ -100,7 +104,12 @@ export function useSetThreadGroups() {
       changes.map(({ thread, group }) =>
         setGroup({
           environmentId: thread.environmentId,
-          input: { threadId: thread.id, group, expectedGroup: thread.group ?? null },
+          input: {
+            threadId: thread.id,
+            group,
+            // The sidebar lists a lane's threads under a group the server doesn't store.
+            expectedGroup: isLaneGroupId(thread.group?.id) ? null : (thread.group ?? null),
+          },
         }),
       ),
     );

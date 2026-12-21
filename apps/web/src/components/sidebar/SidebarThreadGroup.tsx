@@ -43,8 +43,13 @@ import {
   SquarePenIcon,
   Undo2Icon,
   UngroupIcon,
+  GitBranchMinusIcon,
 } from "lucide-react";
 import { cn } from "~/lib/utils";
+import { isLaneGroupId, parseLanePath } from "../../lanes";
+import { readThreadShells } from "../../state/entities";
+import { useProjectLanes } from "../../state/lanes";
+import { openLaneDialog } from "../../laneDialogStore";
 import { textDirection } from "~/textDirection";
 import { ThreadGroupIcon } from "../ProjectFavicon";
 import { projectIconTintClassName } from "../../projectIconColors";
@@ -321,6 +326,31 @@ export function SidebarThreadGroup(props: {
   const status = headingStatus
     ? resolveThreadStatusPresentation(gt, { ...headingStatus, woke: false })
     : null;
+  // A lane's group (Maker fork) is derived from its threads' folder: it shows the lane's state
+  // and retires the lane instead of being edited.
+  const lanePath = isLaneGroupId(group.id)
+    ? (members.find((thread) => thread.worktreePath)?.worktreePath ?? null)
+    : null;
+  const laneRef = parseLanePath(lanePath);
+  const laneCwd = laneRef ? `${laneRef.parent}/${laneRef.repo}` : null;
+  const { list: laneList } = useProjectLanes(laneRef ? environmentId : null, laneCwd);
+  const lane = laneRef ? (laneList?.lanes.find((l) => l.name === laneRef.name) ?? null) : null;
+  const laneGone = laneRef !== null && laneList !== null && lane === null;
+  const retireLane = () => {
+    if (!lane || !laneCwd || !lanePath) return;
+    openLaneDialog({
+      kind: "retire",
+      environmentId,
+      cwd: laneCwd,
+      lane,
+      threads: readThreadShells().filter(
+        (thread) =>
+          thread.environmentId === environmentId &&
+          thread.archivedAt === null &&
+          thread.worktreePath === lanePath,
+      ),
+    });
+  };
   const pullRequestCount = threadGroupPullRequestCount(members);
   const pullRequestLabel = `${pullRequestCount}${props.outline.partial ? "+" : ""}`;
   const { listeners, node, setNodeRef, transform, transition, isDragging } = useSortable({
@@ -421,6 +451,27 @@ export function SidebarThreadGroup(props: {
         >
           {group.name}
         </SharedTooltipTrigger>
+        {lane ? (
+          <span className="flex shrink-0 items-center gap-1 text-xs font-normal text-secondary-label tabular-nums">
+            {lane.changes > 0 ? (
+              <span aria-label={gt`${String(lane.changes)} uncommitted changes`}>
+                ±{lane.changes}
+              </span>
+            ) : null}
+            {lane.ahead > 0 ? (
+              <span aria-label={gt`${String(lane.ahead)} commits ahead`}>↑{lane.ahead}</span>
+            ) : null}
+            {lane.ready ? (
+              <span className="text-success-foreground">
+                <T>ready</T>
+              </span>
+            ) : null}
+          </span>
+        ) : laneGone ? (
+          <span className="shrink-0 text-xs font-normal text-secondary-label">
+            <T>retired</T>
+          </span>
+        ) : null}
         {sharedWake ? (
           <span className="flex shrink-0 items-center gap-1 text-xs font-normal text-info-foreground">
             <ClockIcon className="size-3" />
@@ -498,7 +549,7 @@ export function SidebarThreadGroup(props: {
               }
             : {})}
         >
-          {destinations.length > 1 ? (
+          {laneRef ? null : destinations.length > 1 ? (
             <MenuSub>
               <MenuSubTrigger>
                 <SquarePenIcon />
@@ -528,7 +579,7 @@ export function SidebarThreadGroup(props: {
               <T>New thread in group</T>
             </MenuItem>
           )}
-          <MenuSeparator />
+          {laneRef ? null : <MenuSeparator />}
           {threadGroupPinnable(section) ? (
             <MenuItem disabled={!props.canPin} onClick={() => props.onPin(id)}>
               {section === "pinned" ? <PinOffIcon /> : <PinIcon />}
@@ -586,14 +637,23 @@ export function SidebarThreadGroup(props: {
             </MenuSub>
           )}
           <MenuSeparator />
-          <MenuItem disabled={!props.canEdit} onClick={() => props.onEdit("rename")}>
-            <PencilIcon />
-            <T>Edit group</T>
-          </MenuItem>
-          <MenuItem disabled={!props.canEdit} onClick={() => props.onEdit("dissolve")}>
-            <UngroupIcon />
-            <T>Ungroup threads</T>
-          </MenuItem>
+          {laneRef ? (
+            <MenuItem variant="destructive" disabled={!props.canEdit || !lane} onClick={retireLane}>
+              <GitBranchMinusIcon />
+              <T>Retire lane…</T>
+            </MenuItem>
+          ) : (
+            <>
+              <MenuItem disabled={!props.canEdit} onClick={() => props.onEdit("rename")}>
+                <PencilIcon />
+                <T>Edit group</T>
+              </MenuItem>
+              <MenuItem disabled={!props.canEdit} onClick={() => props.onEdit("dissolve")}>
+                <UngroupIcon />
+                <T>Ungroup threads</T>
+              </MenuItem>
+            </>
+          )}
         </MenuPopup>
       </Menu>
     </li>
