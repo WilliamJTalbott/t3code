@@ -4,6 +4,7 @@ import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type { ComposerThreadDraftState, DraftThreadEnvMode } from "../composerDraftStore";
+import { parseLanePath } from "../lanes";
 
 type ComposerModelSelectionState = Pick<
   ComposerThreadDraftState,
@@ -13,6 +14,7 @@ type ComposerModelSelectionState = Pick<
 interface ThreadContextLike {
   environmentId: EnvironmentId;
   projectId: ProjectId;
+  worktreePath?: string | null;
 }
 
 interface NewThreadHandler {
@@ -106,6 +108,17 @@ export async function startNewThreadFromContext(
     return false;
   }
 
-  await context.handleNewThread(projectRef);
+  // Lanes (Maker fork): a new thread from a thread in a lane starts in the same lane.
+  const lanePath = (context.activeThread ?? context.activeDraftThread)?.worktreePath ?? null;
+  const lane = parseLanePath(lanePath);
+  if (lane && lanePath) {
+    await context.handleNewThread(projectRef, {
+      worktreePath: lanePath,
+      branch: lane.name,
+      envMode: "worktree",
+    });
+  } else {
+    await context.handleNewThread(projectRef);
+  }
   return true;
 }
