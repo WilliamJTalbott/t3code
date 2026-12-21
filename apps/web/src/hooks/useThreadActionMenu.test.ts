@@ -74,6 +74,10 @@ vi.mock("../state/entities", () => ({
   }),
   readProjects: () => [{ id: "project", environmentId: "secondary" }],
 }));
+vi.mock("../laneDialogStore", () => ({
+  laneProjectRootForThread: () => null,
+  openCreateLaneForThread: vi.fn(),
+}));
 vi.mock("../state/threadWorkspace", () => ({
   openThreadWorkspaceDialog: () => recordEffect("move-workspace"),
   canMoveThreadWorkspace: ({ environmentId }: { environmentId: string }) =>
