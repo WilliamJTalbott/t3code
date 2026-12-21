@@ -4303,6 +4303,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               if (isMobile) setOpenMobile(false);
                               void handleNewThread(projectRef, { group: outline.group });
                             }}
+                            onNewThreadInLane={(projectRef, lane) => {
+                              if (isMobile) setOpenMobile(false);
+                              void handleNewThread(projectRef, { ...lane, envMode: "worktree" });
+                            }}
                             onEdit={(kind) => {
                               const members = threads.filter(
                                 (t) => t.group?.id === outline.group.id && t.archivedAt === null,

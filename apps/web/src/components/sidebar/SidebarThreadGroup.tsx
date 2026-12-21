@@ -1,4 +1,8 @@
-import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import {
+  scopedThreadKey,
+  scopeProjectRef,
+  scopeThreadRef,
+} from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import {
   threadGroupPinnable,
@@ -40,6 +44,7 @@ import {
   PencilIcon,
   PinIcon,
   PinOffIcon,
+  PlusIcon,
   SquarePenIcon,
   Undo2Icon,
   UngroupIcon,
@@ -269,6 +274,11 @@ export function SidebarThreadGroup(props: {
   /** Read when the menu opens: the projects and machines a new thread in the group can start in. */
   newThreadDestinations: () => readonly ThreadGroupDestination[];
   onNewThread: (projectRef: ScopedProjectRef) => void;
+  /** Lanes (Maker fork): starts a thread in the lane's folder and branch. */
+  onNewThreadInLane: (
+    projectRef: ScopedProjectRef,
+    lane: { readonly worktreePath: string; readonly branch: string },
+  ) => void;
   tint: ProjectIconColor | undefined;
 }) {
   const gt = useGT();
@@ -337,6 +347,15 @@ export function SidebarThreadGroup(props: {
   const { list: laneList } = useProjectLanes(laneRef ? environmentId : null, laneCwd);
   const lane = laneRef ? (laneList?.lanes.find((l) => l.name === laneRef.name) ?? null) : null;
   const laneGone = laneRef !== null && laneList !== null && lane === null;
+  const laneMember = lanePath ? members.find((thread) => thread.worktreePath === lanePath) : null;
+  const newThreadInLane =
+    laneRef && lanePath && laneMember
+      ? () =>
+          props.onNewThreadInLane(scopeProjectRef(laneMember.environmentId, laneMember.projectId), {
+            worktreePath: lanePath,
+            branch: laneRef.name,
+          })
+      : null;
   const openLaneAction = (kind: "retire" | "land") => {
     if (!lane || !laneCwd || !lanePath) return;
     openLaneDialog({
@@ -526,6 +545,22 @@ export function SidebarThreadGroup(props: {
             menuOpen && "opacity-100",
           )}
         >
+          {newThreadInLane ? (
+            <SharedTooltipTrigger
+              render={
+                <Button
+                  data-sidebar-action-for={id}
+                  size="icon-xs"
+                  variant="ghost-muted"
+                  aria-label={gt`New thread in lane ${{ name: group.name }}`}
+                  onClick={newThreadInLane}
+                />
+              }
+              label={gt`New thread in lane ${{ name: group.name }}`}
+            >
+              <PlusIcon aria-hidden />
+            </SharedTooltipTrigger>
+          ) : null}
           <MenuTrigger
             render={
               <Button
@@ -551,7 +586,12 @@ export function SidebarThreadGroup(props: {
               }
             : {})}
         >
-          {laneRef ? null : destinations.length > 1 ? (
+          {laneRef ? (
+            <MenuItem disabled={!newThreadInLane} onClick={() => newThreadInLane?.()}>
+              <SquarePenIcon />
+              <T>New thread in lane</T>
+            </MenuItem>
+          ) : destinations.length > 1 ? (
             <MenuSub>
               <MenuSubTrigger>
                 <SquarePenIcon />
@@ -581,7 +621,7 @@ export function SidebarThreadGroup(props: {
               <T>New thread in group</T>
             </MenuItem>
           )}
-          {laneRef ? null : <MenuSeparator />}
+          <MenuSeparator />
           {threadGroupPinnable(section) ? (
             <MenuItem disabled={!props.canPin} onClick={() => props.onPin(id)}>
               {section === "pinned" ? <PinOffIcon /> : <PinIcon />}
