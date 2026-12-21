@@ -7,6 +7,14 @@ import {
 } from "./orchestrationV2.ts";
 import { OrchestrationDispatchCommandError } from "./orchestrationDispatch.ts";
 import {
+  LaneCommandError,
+  LaneCreateInput,
+  LaneCreateResult,
+  LaneRemoveInput,
+  LanesListInput,
+  LanesListResult,
+} from "./lanes.ts";
+import {
   AgentMcpServers,
   AgentToolsList,
   AgentToolsListError,
@@ -610,6 +618,11 @@ export const WS_METHODS = {
   vcsCreateRef: "vcs.createRef",
   vcsSwitchRef: "vcs.switchRef",
   vcsInit: "vcs.init",
+
+  // Maker fork: lanes, through the `lane` command.
+  lanesList: "lanes.list",
+  lanesCreate: "lanes.create",
+  lanesRemove: "lanes.remove",
 
   gitRunStackedAction: "git.runStackedAction",
   gitResolvePullRequest: "git.resolvePullRequest",
@@ -2183,6 +2196,23 @@ const WsVcsSwitchRefRpc = Rpc.make(WS_METHODS.vcsSwitchRef, {
   error: Schema.Union([GitCommandError, EnvironmentAuthorizationError]),
 });
 
+const WsLanesListRpc = Rpc.make(WS_METHODS.lanesList, {
+  payload: LanesListInput,
+  success: LanesListResult,
+  error: Schema.Union([LaneCommandError, EnvironmentAuthorizationError]),
+});
+
+const WsLanesCreateRpc = Rpc.make(WS_METHODS.lanesCreate, {
+  payload: LaneCreateInput,
+  success: LaneCreateResult,
+  error: Schema.Union([LaneCommandError, EnvironmentAuthorizationError]),
+});
+
+const WsLanesRemoveRpc = Rpc.make(WS_METHODS.lanesRemove, {
+  payload: LaneRemoveInput,
+  error: Schema.Union([LaneCommandError, EnvironmentAuthorizationError]),
+});
+
 const WsVcsInitRpc = Rpc.make(WS_METHODS.vcsInit, {
   payload: VcsInitInput,
   error: Schema.Union([VcsError, EnvironmentAuthorizationError]),
@@ -3027,6 +3057,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsVcsCreateRefRpc,
   WsVcsSwitchRefRpc,
   WsVcsInitRpc,
+  WsLanesListRpc,
+  WsLanesCreateRpc,
+  WsLanesRemoveRpc,
   WsReviewGetBranchCommitsRpc,
   WsReviewGetDiffPreviewRpc,
   WsReviewGetDiffFileContentsRpc,

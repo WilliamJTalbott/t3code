@@ -84,6 +84,10 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.vcsCreateRef]: AuthSourceControlWriteScope,
   [WS_METHODS.vcsSwitchRef]: AuthSourceControlWriteScope,
   [WS_METHODS.vcsInit]: AuthSourceControlWriteScope,
+  // A lane's recipe runs project commands (setup, url, teardown), as a terminal does.
+  [WS_METHODS.lanesList]: AuthTerminalOperateScope,
+  [WS_METHODS.lanesCreate]: AuthTerminalOperateScope,
+  [WS_METHODS.lanesRemove]: AuthTerminalOperateScope,
 
   // Starts an agent session on this environment that can read its logs and database.
   [WS_METHODS.serverPrepareTriage]: AuthOrchestrationOperateScope,
