@@ -66,7 +66,13 @@ import { BranchToolbarEnvironmentSelector } from "./BranchToolbarEnvironmentSele
 import { openAddProjectToMachine } from "./AddProjectToMachineDialog";
 import { type AddProjectTarget, useAddProjectTargets } from "../hooks/useAddProjectTargets";
 import { BranchToolbarEnvModeSelector } from "./BranchToolbarEnvModeSelector";
-import { LanePicker } from "./LanePicker";
+import {
+  LaneIcon,
+  type LaneWorkspace,
+  laneMenuValue,
+  laneOfMenuValue,
+  useLaneWorkspace,
+} from "./useLaneWorkspace";
 import { PreviousWorktreeItemContent } from "./PreviousWorktreeItemContent";
 import { WorktreeRepositoriesControl } from "./WorktreeRepositoriesControl";
 import { useWorktreeBaseBranch } from "../worktreeRepositoryChoiceStore";
@@ -231,6 +237,8 @@ interface RunContextSelectorProps {
   onUsePreviousWorktree: () => void;
   addTargets: readonly AddProjectTarget[];
   onAddToMachine: (environmentId: EnvironmentId) => void;
+  /** The project's lanes, listed in the workspace menu; null without lanes. */
+  lanes: LaneWorkspace | null;
 }
 
 const RunContextSelector = memo(function RunContextSelector({
@@ -256,6 +264,7 @@ const RunContextSelector = memo(function RunContextSelector({
   onUsePreviousWorktree,
   addTargets,
   onAddToMachine,
+  lanes,
 }: RunContextSelectorProps) {
   const gt = useGT();
   const m = useMessages();
@@ -274,25 +283,34 @@ const RunContextSelector = memo(function RunContextSelector({
   // A folder no worktree can come from runs threads in place, whatever mode was requested.
   const forceNewWorktree = offersWorkspaceModes && requestedForceNewWorktree;
   const effectiveEnvMode = offersWorkspaceModes ? requestedEnvMode : "local";
-  const WorkspaceIcon =
-    effectiveEnvMode === "worktree"
+  const mainLaneLabel = gt`Main lane`;
+  const laneLabel =
+    lanes && !forceNewWorktree
+      ? (lanes.current ?? (effectiveEnvMode === "local" ? mainLaneLabel : null))
+      : null;
+  const WorkspaceIcon = laneLabel
+    ? LaneIcon
+    : effectiveEnvMode === "worktree"
       ? FolderGit2Icon
       : activeWorktreePath && offersWorkspaceModes
         ? FolderGitIcon
         : FolderIcon;
   const workspaceLabel = forceNewWorktree
     ? resolveEnvModeLabel("worktree", m)
-    : envModeLocked
-      ? resolveLockedWorkspaceLabel(activeWorktreePath, effectiveEnvMode, m)
-      : effectiveEnvMode === "worktree"
-        ? resolveEnvModeLabel("worktree", m)
-        : resolveCurrentWorkspaceLabel(activeWorktreePath, m);
+    : laneLabel
+      ? laneLabel
+      : envModeLocked
+        ? resolveLockedWorkspaceLabel(activeWorktreePath, effectiveEnvMode, m)
+        : effectiveEnvMode === "worktree"
+          ? resolveEnvModeLabel("worktree", m)
+          : resolveCurrentWorkspaceLabel(activeWorktreePath, m);
   const isPanel = mode !== "toolbar";
   const showMachineMenu = mode !== "workspace" && (showEnvironmentPicker || addTargets.length > 0);
   const showWorkspaceMenu =
     mode !== "machine" && offersWorkspaceModes && (mode === "toolbar" || !forceNewWorktree);
   const isLocked =
-    envLocked || (mode === "machine" ? !showMachineMenu : envModeLocked || !showWorkspaceMenu);
+    envLocked ||
+    (mode === "machine" ? !showMachineMenu : (envModeLocked && !lanes) || !showWorkspaceMenu);
   const showEnvironmentIndicator = mode === "machine" || (mode === "toolbar" && showToolbarMachine);
   const machineLabel = autoEnvironmentLabel ?? activeEnvironment?.label ?? gt`Run on`;
   const context = showEnvironmentIndicator ? machineLabel : workspaceLabel;
@@ -405,7 +423,7 @@ const RunContextSelector = memo(function RunContextSelector({
         data-composer-context-control
         data-composer-shortcut={[
           showMachineMenu && showEnvironmentPicker ? "composer.host" : "",
-          showWorkspaceMenu && !envModeLocked ? "composer.workspace" : "",
+          showWorkspaceMenu && (!envModeLocked || lanes) ? "composer.workspace" : "",
         ].join(" ")}
       >
         {triggerContent}
@@ -527,13 +545,58 @@ const RunContextSelector = memo(function RunContextSelector({
             {showWorkspaceMenu ? <MenuSeparator /> : null}
           </>
         ) : null}
+        {showWorkspaceMenu && lanes ? (
+          <>
+            <MenuGroup>
+              <MenuGroupLabel>
+                <T>Lanes</T>
+              </MenuGroupLabel>
+              <MenuRadioGroup
+                value={lanes.current ? laneMenuValue(lanes.current) : effectiveEnvMode}
+                onValueChange={(value) => {
+                  const lane = laneOfMenuValue(String(value));
+                  if (lane !== null) lanes.pick(lane);
+                  else if (value === "local") {
+                    if (lanes.current) lanes.pick(null);
+                    else onEnvModeChange("local");
+                  }
+                }}
+              >
+                <MenuRadioItem value="local" closeOnClick>
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <LaneIcon className="size-3" />
+                    <span className="min-w-0 truncate">{mainLaneLabel}</span>
+                  </span>
+                </MenuRadioItem>
+                {lanes.lanes.map((lane) => (
+                  <MenuRadioItem key={lane.name} value={laneMenuValue(lane.name)} closeOnClick>
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <LaneIcon className="size-3" />
+                      <span className="min-w-0 truncate">{lane.name}</span>
+                      {lane.changes > 0 ? (
+                        <span className="text-muted-foreground text-xs">±{lane.changes}</span>
+                      ) : null}
+                    </span>
+                  </MenuRadioItem>
+                ))}
+              </MenuRadioGroup>
+              <MenuItem onClick={lanes.create}>
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <PlusIcon className="size-3" />
+                  <T>Create lane…</T>
+                </span>
+              </MenuItem>
+            </MenuGroup>
+            <MenuSeparator />
+          </>
+        ) : null}
         {showWorkspaceMenu ? (
           <MenuGroup>
             <MenuGroupLabel>
               <T>Workspace</T>
             </MenuGroupLabel>
             <MenuRadioGroup
-              value={effectiveEnvMode}
+              value={lanes && laneLabel ? "" : effectiveEnvMode}
               onValueChange={(value) => {
                 if (value === "previous-worktree") {
                   onUsePreviousWorktree();
@@ -542,20 +605,22 @@ const RunContextSelector = memo(function RunContextSelector({
                 onEnvModeChange(value as EnvMode);
               }}
             >
-              <MenuRadioItem
-                disabled={envModeLocked || forceNewWorktree}
-                value="local"
-                closeOnClick
-              >
-                <span className="flex min-w-0 items-center gap-1.5">
-                  {activeWorktreePath ? (
-                    <FolderGitIcon className="size-3" />
-                  ) : (
-                    <FolderIcon className="size-3" />
-                  )}
-                  <MiddleTruncate value={resolveCurrentWorkspaceLabel(activeWorktreePath, m)} />
-                </span>
-              </MenuRadioItem>
+              {lanes ? null : (
+                <MenuRadioItem
+                  disabled={envModeLocked || forceNewWorktree}
+                  value="local"
+                  closeOnClick
+                >
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    {activeWorktreePath ? (
+                      <FolderGitIcon className="size-3" />
+                    ) : (
+                      <FolderIcon className="size-3" />
+                    )}
+                    <MiddleTruncate value={resolveCurrentWorkspaceLabel(activeWorktreePath, m)} />
+                  </span>
+                </MenuRadioItem>
+              )}
               <MenuRadioItem disabled={envModeLocked} value="worktree" closeOnClick>
                 <span className="flex min-w-0 items-center gap-1.5">
                   <FolderGit2Icon className="size-3" />
@@ -779,6 +844,16 @@ export const BranchToolbar = memo(function BranchToolbar({
   const effectiveEnvMode = forceNewWorktree ? "worktree" : envMode;
   const envModeLocked = envLocked || (isServerThread && activeWorktreePath !== null);
 
+  const laneWorkspace = useLaneWorkspace({
+    environmentId,
+    threadId,
+    draftId,
+    projectId,
+    workspaceRoot: activeProject?.workspaceRoot ?? null,
+    worktreePath: activeWorktreePath,
+    isServerThread,
+  });
+
   const canUsePreviousWorktree = !isServerThread && !envModeLocked && !forceNewWorktree;
   const previousWorktreeSeed = useAtomValue(
     canUsePreviousWorktree
@@ -848,6 +923,9 @@ export const BranchToolbar = memo(function BranchToolbar({
     !envModeLocked &&
     (activeProject.trackedFolders?.length ?? 0) > 0;
 
+  // Lanes show in the workspace menus unless the thread can't move at all.
+  const laneMenu = showGitControls && !forceNewWorktree && !envLocked ? laneWorkspace : null;
+
   const runContextProps = {
     forceNewWorktree,
     offersWorkspaceModes: showGitControls,
@@ -869,6 +947,7 @@ export const BranchToolbar = memo(function BranchToolbar({
     onUsePreviousWorktree,
     addTargets,
     onAddToMachine,
+    lanes: laneMenu,
   } satisfies RunContextSelectorProps;
 
   if (layout === "panel") {
@@ -966,23 +1045,12 @@ export const BranchToolbar = memo(function BranchToolbar({
               previousWorktreeLabel={previousWorktreeLabel}
               previousWorktreeBranch={previousWorktreeSeed?.branch ?? null}
               onUsePreviousWorktree={onUsePreviousWorktree}
+              lanes={laneMenu}
             />
           ) : null}
         </div>
       ) : null}
 
-      {showGitControls && !forceNewWorktree ? (
-        <LanePicker
-          environmentId={environmentId}
-          threadId={threadId}
-          draftId={draftId}
-          projectId={projectId}
-          workspaceRoot={activeProject.workspaceRoot}
-          worktreePath={activeWorktreePath}
-          isServerThread={isServerThread}
-          locked={envLocked}
-        />
-      ) : null}
       {offersRepositoryChoice ? (
         <WorktreeRepositoriesControl
           project={activeProject}
