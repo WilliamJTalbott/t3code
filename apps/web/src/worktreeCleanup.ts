@@ -1,5 +1,6 @@
 import { isSameOrInsideProjectPath } from "@t3tools/shared/path";
 
+import { isLanePath } from "./lanes";
 import type { Project, ThreadShell } from "./types";
 
 export function getOrphanedWorktreePathForThread(
@@ -14,6 +15,10 @@ export function getOrphanedWorktreePathForThread(
 
   const targetWorktreePath = targetThread.worktreePath?.trim();
   if (!targetWorktreePath) {
+    return null;
+  }
+  // A lane outlives its threads: only `lane rm` (the lane's Retire button) or `lane gc` removes it.
+  if (isLanePath(targetWorktreePath)) {
     return null;
   }
 
