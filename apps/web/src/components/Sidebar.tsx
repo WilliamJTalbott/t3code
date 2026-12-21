@@ -3,7 +3,7 @@ import { type M, msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { useSearchQueryHistoryStore } from "../searchQueryHistoryStore";
 import { attachSidebarTree } from "../lib/sidebarTree";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedProjectRef, ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { ContextMenuSource } from "@t3tools/contracts/ipc";
 import type { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
@@ -273,6 +273,7 @@ import {
   useSidebarOutlines,
 } from "./sidebar/SidebarThreadGroup";
 import { isLaneGroupId, withLaneGroups } from "../lanes";
+import { deriveProjectIdentity } from "../projectIdentity";
 import { laneProjectRootForThread, openCreateLaneForThread } from "../laneDialogStore";
 import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrome";
 import { isSidebarUtilityPage } from "./sidebar/mainAppLocation";
@@ -1244,6 +1245,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       ? allThreads
       : allThreads.filter((thread) => !excludedEnvironmentIds.has(thread.environmentId));
   const promotingDraftThreadKeys = usePromotingDraftThreadKeys();
+  // A lane's group icon wears its project's colour, the one its project icon shows.
+  const laneColorOf = (thread: { environmentId: EnvironmentId; projectId: ProjectId }) => {
+    const key = `${thread.environmentId}:${thread.projectId}` as const;
+    const project = projectByKey.get(key);
+    if (!project) return undefined;
+    const icon =
+      project.projectIcon ??
+      projectIconFallbacksByKey.get(key)?.find((member) => member.projectIcon)?.projectIcon;
+    return icon && icon.kind !== "emoji" ? icon.color : deriveProjectIdentity(project.title).color;
+  };
   const listedThreads = withLaneGroups(
     promotingDraftThreadKeys.length === 0
       ? threads
@@ -1252,6 +1263,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             ? asLaunchingThread(thread)
             : thread,
         ),
+    laneColorOf,
   );
   const routeRowThreadKey =
     routeThreadRef === null

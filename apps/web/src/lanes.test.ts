@@ -1,3 +1,4 @@
+import type { ThreadGroup } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -80,5 +81,16 @@ describe("lane groups", () => {
     expect(withLaneGroups([inLane])[0]).toBe(listed[0]);
     expect(withLaneGroups([plain, grouped])).toEqual([plain, grouped]);
     expect(laneGroupOf(grouped)).toBeNull();
+  });
+
+  it("colours a lane's group icon like its project", () => {
+    const inLane: { worktreePath: string; group: ThreadGroup | null } = {
+      worktreePath: LANE,
+      group: null,
+    };
+    expect(withLaneGroups([inLane])[0]!.group?.icon).toMatchObject({ color: "teal" });
+    const rose = withLaneGroups([inLane], () => "rose");
+    expect(rose[0]!.group?.icon).toMatchObject({ kind: "lucide", color: "rose" });
+    expect(withLaneGroups([inLane], () => "rose")[0]).toBe(rose[0]);
   });
 });

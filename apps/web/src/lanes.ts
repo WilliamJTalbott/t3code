@@ -3,7 +3,7 @@
  * command keeps at `<main's parent>/.lanes/<repo>/<name>`. These helpers only read paths; T3
  * never makes or deletes a lane's folder itself.
  */
-import { LANE_NAME_PATTERN, type ThreadGroup } from "@t3tools/contracts";
+import { LANE_NAME_PATTERN, type ProjectIconColor, type ThreadGroup } from "@t3tools/contracts";
 
 const LANE_PATH = /^(.*)\/\.lanes\/([^/]+)\/([a-z0-9][a-z0-9-]{0,39})$/;
 
@@ -87,38 +87,55 @@ type Groupable = {
   readonly group?: ThreadGroup | null | undefined;
 };
 
-const laneGroupedThreads = new WeakMap<object, object>();
+/** A lane group's icon takes its project's colour; teal when nothing gives one. */
+const DEFAULT_LANE_COLOR: ProjectIconColor = "teal";
+const laneGroupedThreads = new WeakMap<object, Map<ProjectIconColor, object>>();
 const laneGroupedLists = new WeakMap<readonly object[], readonly object[]>();
 
 /** The lane group a thread lists under: none when it isn't in a lane or has a group of its own. */
-export function laneGroupOf(thread: Groupable): ThreadGroup | null {
+export function laneGroupOf(
+  thread: Groupable,
+  color: ProjectIconColor = DEFAULT_LANE_COLOR,
+): ThreadGroup | null {
   if (thread.group) return null;
   const lane = parseLanePath(thread.worktreePath);
   const id = thread.worktreePath ? laneGroupId(thread.worktreePath) : null;
   if (!lane || !id) return null;
-  return { id, name: lane.name, icon: { kind: "lucide", name: "git-branch", color: "teal" } };
+  return { id, name: lane.name, icon: { kind: "lucide", name: "train-track", color } };
 }
 
 /**
- * Lists each ungrouped thread in a lane under its lane's group. Same objects in, same objects
- * out, so the sidebar's memoized rows keep their identity.
+ * Lists each ungrouped thread in a lane under its lane's group, its icon in the colour
+ * `colorOf` gives the thread's project. Same objects in, same objects out, so the sidebar's
+ * memoized rows keep their identity.
  */
-export function withLaneGroups<T extends Groupable>(threads: readonly T[]): readonly T[] {
-  const cached = laneGroupedLists.get(threads);
-  if (cached) return cached as readonly T[];
+export function withLaneGroups<T extends Groupable>(
+  threads: readonly T[],
+  colorOf?: (thread: T) => ProjectIconColor | undefined,
+): readonly T[] {
   let changed = false;
   const result = threads.map((thread) => {
-    const group = laneGroupOf(thread);
+    const color = colorOf?.(thread) ?? DEFAULT_LANE_COLOR;
+    const group = laneGroupOf(thread, color);
     if (!group) return thread;
     changed = true;
-    let grouped = laneGroupedThreads.get(thread) as T | undefined;
+    let byColor = laneGroupedThreads.get(thread);
+    if (!byColor) {
+      byColor = new Map();
+      laneGroupedThreads.set(thread, byColor);
+    }
+    let grouped = byColor.get(color) as T | undefined;
     if (!grouped) {
       grouped = { ...thread, group };
-      laneGroupedThreads.set(thread, grouped);
+      byColor.set(color, grouped);
     }
     return grouped;
   });
-  const listed = changed ? result : threads;
-  laneGroupedLists.set(threads, listed);
-  return listed;
+  if (!changed) return threads;
+  // The same rows as last time keep the same list.
+  const previous = laneGroupedLists.get(threads);
+  if (previous?.length === result.length && previous.every((row, i) => row === result[i]))
+    return previous as readonly T[];
+  laneGroupedLists.set(threads, result);
+  return result;
 }
