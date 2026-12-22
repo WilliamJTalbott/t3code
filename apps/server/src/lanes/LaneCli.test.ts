@@ -132,6 +132,9 @@ it.effect("reports how a lane landed, and why landing stopped", () =>
       prUrl: null,
       detail: "landed done in main (5df1f10, squash)\nremoved lane done and its branch",
     });
+    const kept = yield* lanes.land({ cwd: "/p/blog", name: "kept" });
+    expect(kept.outcome).toBe("landed");
+    expect(kept.notice).toBe("kept main's edits to a.txt in its git stash");
     const pr = yield* lanes.land({ cwd: "/p/blog", name: "review", message: "Add review" });
     expect(pr.outcome).toBe("pr");
     expect(pr.prUrl).toBe("https://github.com/me/blog/pull/7");
@@ -146,6 +149,12 @@ it.effect("reports how a lane landed, and why landing stopped", () =>
           0,
           "",
           "lane: landed done in main (5df1f10, squash)\nlane: removed lane done and its branch\n",
+        );
+      if (args[1] === "kept")
+        return output(
+          0,
+          "",
+          "lane: kept main's edits to a.txt in its git stash\nlane: landed kept in main (5df1f10, squash)\n",
         );
       if (args[1] === "review") {
         expect(args).toEqual(["land", "review", "-m", "Add review"]);

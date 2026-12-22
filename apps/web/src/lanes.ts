@@ -119,6 +119,22 @@ export function laneConfigurePrompt(hasRecipe: boolean): string {
       `Help me set up lanes for this project, so several threads can work on it at once without getting in each other's way. Look at what each lane would need of its own, then show me your plan and wait for my OK before changing anything. Use the \`lanes\` skill.`;
 }
 
+/** What the lane's agent gets when landing stopped on something it can fix. */
+export function laneLandPrompt(input: {
+  readonly laneName: string;
+  readonly reason: string;
+  readonly message: string | null;
+}): string {
+  return [
+    `I tried to land the lane \`${input.laneName}\`, but it stopped. Fix what stopped it, then finish landing it, using the \`lanes\` skill. Only ask me if the two sides want opposite things.`,
+    input.reason
+      .split("\n")
+      .map((line) => `> ${line}`)
+      .join("\n"),
+    ...(input.message ? [`Commit message: ${input.message}`] : []),
+  ].join("\n\n");
+}
+
 const LANE_GROUP_PREFIX = "lane-";
 
 function hash(text: string): string {
