@@ -14,7 +14,14 @@ import { ComposerContextLabel } from "./ComposerContextLabel";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { type M, msg, T, useGT, useMessages } from "gt-react";
-import { FolderGit2Icon, FolderGitIcon, FolderIcon, PlusIcon, ScaleIcon } from "lucide-react";
+import {
+  FolderGit2Icon,
+  FolderGitIcon,
+  FolderIcon,
+  PlusIcon,
+  ScaleIcon,
+  SlidersHorizontalIcon,
+} from "lucide-react";
 import {
   Fragment,
   type Ref,
@@ -71,6 +78,7 @@ import {
   type LaneWorkspace,
   laneMenuValue,
   laneOfMenuValue,
+  NEW_LANE_MENU_VALUE,
   useLaneWorkspace,
 } from "./useLaneWorkspace";
 import { PreviousWorktreeItemContent } from "./PreviousWorktreeItemContent";
@@ -284,9 +292,10 @@ const RunContextSelector = memo(function RunContextSelector({
   const forceNewWorktree = offersWorkspaceModes && requestedForceNewWorktree;
   const effectiveEnvMode = offersWorkspaceModes ? requestedEnvMode : "local";
   const mainLaneLabel = gt`Main lane`;
+  const newLaneLabel = gt`New lane`;
   const laneLabel =
     lanes && !forceNewWorktree
-      ? (lanes.current ?? (effectiveEnvMode === "local" ? mainLaneLabel : null))
+      ? (lanes.current ?? (effectiveEnvMode === "local" ? mainLaneLabel : newLaneLabel))
       : null;
   const WorkspaceIcon = laneLabel
     ? LaneIcon
@@ -559,6 +568,9 @@ const RunContextSelector = memo(function RunContextSelector({
                   else if (value === "local") {
                     if (lanes.current) lanes.pick(null);
                     else onEnvModeChange("local");
+                  } else if (value === NEW_LANE_MENU_VALUE) {
+                    if (lanes.create) lanes.create();
+                    else onEnvModeChange("worktree");
                   }
                 }}
               >
@@ -579,11 +591,18 @@ const RunContextSelector = memo(function RunContextSelector({
                     </span>
                   </MenuRadioItem>
                 ))}
+                <MenuRadioItem value={NEW_LANE_MENU_VALUE} closeOnClick>
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <PlusIcon className="size-3" />
+                    <span className="min-w-0 truncate">{newLaneLabel}</span>
+                  </span>
+                </MenuRadioItem>
               </MenuRadioGroup>
-              <MenuItem onClick={lanes.create}>
+              <MenuSeparator />
+              <MenuItem onClick={lanes.configure}>
                 <span className="flex min-w-0 items-center gap-1.5">
-                  <PlusIcon className="size-3" />
-                  <T>Create lane…</T>
+                  <SlidersHorizontalIcon className="size-3" />
+                  <T>Configure lanes…</T>
                 </span>
               </MenuItem>
             </MenuGroup>
@@ -917,12 +936,15 @@ export const BranchToolbar = memo(function BranchToolbar({
     showGitControls && effectiveEnvMode === "worktree" && activeWorktreePath === null;
   const offersRepositoryChoice =
     startsNewWorktree &&
+    laneWorkspace === null &&
     !isServerThread &&
     !envModeLocked &&
     (activeProject.trackedFolders?.length ?? 0) > 0;
 
   // Lanes show in the workspace menus unless the thread can't move at all.
   const laneMenu = showGitControls && !forceNewWorktree && !envLocked ? laneWorkspace : null;
+  // `lane` picks a new lane's base itself, so there is no branch to choose.
+  const startsNewLane = laneMenu !== null && startsNewWorktree;
 
   const runContextProps = {
     forceNewWorktree,
@@ -958,7 +980,7 @@ export const BranchToolbar = memo(function BranchToolbar({
     const showWorkspaceRow =
       (showGitControls || !showMachine || machineRowHidden) &&
       (panelSection === "all" || panelSection === "workspace");
-    const showBranchRow = panelSection === "all" || panelSection === "branch";
+    const showBranchRow = !startsNewLane && (panelSection === "all" || panelSection === "branch");
     // Thread details hides a block only when it is `:empty`, so skip the wrapper too.
     if (!showMachineRow && !showWorkspaceRow && !showBranchRow) return null;
     return (
@@ -1056,7 +1078,7 @@ export const BranchToolbar = memo(function BranchToolbar({
           offersBaseBranch={!showBranchControls}
         />
       ) : null}
-      {!showGitControls ? null : !showBranchControls ? (
+      {!showGitControls || startsNewLane ? null : !showBranchControls ? (
         startsNewWorktree ? (
           <span
             className="min-w-0 flex-initial truncate px-1.75 @xl/composer-surface:ml-auto"

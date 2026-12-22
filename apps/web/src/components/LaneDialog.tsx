@@ -2,7 +2,7 @@
  * Lanes (Maker fork): the dialogs that create, land and retire a lane. Both run the user's `lane`
  * command on the project's machine; T3 never makes or deletes a lane's folder itself.
  */
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { threadRuntimeCanArchive } from "@t3tools/client-runtime/state/models";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
@@ -11,6 +11,7 @@ import { T, useGT, useMessages } from "gt-react";
 import { GitBranchIcon, GitBranchMinusIcon, PlaneLandingIcon } from "lucide-react";
 import { useState } from "react";
 
+import { useConfigureLanes } from "../hooks/useConfigureLanes";
 import { useThreadActions } from "../hooks/useThreadActions";
 import { laneNameProblem, suggestLaneName } from "../lanes";
 import {
@@ -68,7 +69,8 @@ function CreateLaneDialog({
   const updateThreadMetadata = useOrchestrationCommand(threadEnvironment.updateMetadata, {
     reportFailure: false,
   });
-  const noRecipe = gt`This project has no lane recipe yet. Ask an agent to set one up with the lanes skill.`;
+  const noRecipe = gt`Lanes aren't set up for this project yet.`;
+  const configureLanes = useConfigureLanes();
   const unavailable =
     list === null
       ? null
@@ -89,7 +91,6 @@ function CreateLaneDialog({
           : null);
 
   const moveThread = async (lane: LaneCreateResult): Promise<string | null> => {
-    if (!request.moveThreadId) return null;
     const result = await updateThreadMetadata({
       environmentId: request.environmentId,
       input: { threadId: request.moveThreadId, worktreePath: lane.path, branch: lane.branch },
@@ -112,8 +113,7 @@ function CreateLaneDialog({
       setError(result.failure === "no_recipe" ? noRecipe : result.message);
       return;
     }
-    const failure =
-      (await moveThread(result.value)) ?? (await request.onCreated?.(result.value)) ?? null;
+    const failure = await moveThread(result.value);
     if (failure) {
       setBusy(false);
       setError(failure);
@@ -150,9 +150,7 @@ function CreateLaneDialog({
               </span>
             </DialogTitle>
             <DialogDescription>
-              {request.moveThreadId
-                ? gt`Makes a new lane and moves this thread into it.`
-                : gt`A lane is its own worktree and branch, set up by the project's lane recipe.`}
+              <T>Makes a new lane and moves this thread into it.</T>
             </DialogDescription>
           </DialogHeader>
           <DialogPanel>
@@ -182,9 +180,24 @@ function CreateLaneDialog({
             <Button type="button" variant="outline" disabled={busy} onClick={close}>
               <T>Cancel</T>
             </Button>
-            <Button type="submit" disabled={busy || problem !== null}>
-              <T>Create lane</T>
-            </Button>
+            {list?.available && !list.recipe ? (
+              <Button
+                type="button"
+                onClick={() => {
+                  close();
+                  void configureLanes(
+                    scopeProjectRef(request.environmentId, request.projectId),
+                    request.cwd,
+                  );
+                }}
+              >
+                <T>Configure lanes…</T>
+              </Button>
+            ) : (
+              <Button type="submit" disabled={busy || problem !== null}>
+                <T>Create lane</T>
+              </Button>
+            )}
           </DialogFooter>
         </form>
       </DialogPopup>

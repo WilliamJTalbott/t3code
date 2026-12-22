@@ -49,7 +49,12 @@ export const LanesListResult = Schema.Struct({
 });
 export type LanesListResult = typeof LanesListResult.Type;
 
-export const LaneCreateInput = Schema.Struct({ cwd: TrimmedNonEmptyString, name: LaneName });
+export const LaneCreateInput = Schema.Struct({
+  cwd: TrimmedNonEmptyString,
+  name: LaneName,
+  /** Always a new lane: a taken name gets a number, so the result's name can differ. */
+  fresh: Schema.optional(Schema.Boolean),
+});
 export type LaneCreateInput = typeof LaneCreateInput.Type;
 
 export const LaneCreateResult = Schema.Struct({

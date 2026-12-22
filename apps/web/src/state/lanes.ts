@@ -100,6 +100,12 @@ export function readProjectLanes(environmentId: EnvironmentId, cwd: string) {
   return entries.get(keyOf(environmentId, cwd))?.list ?? null;
 }
 
+/** A project's lanes, asking its machine only when no view has yet. */
+export async function loadProjectLanes(environmentId: EnvironmentId, cwd: string) {
+  if (readProjectLanes(environmentId, cwd) === null) await refreshProjectLanes(environmentId, cwd);
+  return readProjectLanes(environmentId, cwd);
+}
+
 function subscribe(listener: () => void) {
   listeners.add(listener);
   return () => listeners.delete(listener);
@@ -158,11 +164,12 @@ export async function createLane(
   environmentId: EnvironmentId,
   cwd: string,
   name: string,
+  options?: { readonly fresh?: boolean },
 ): Promise<LaneActionResult<LaneCreateResult>> {
   const result = await runAtomCommand(
     appAtomRegistry,
     lanesEnvironment.create,
-    { environmentId, input: { cwd, name } },
+    { environmentId, input: { cwd, name, ...(options?.fresh ? { fresh: true } : {}) } },
     { reportFailure: false },
   );
   void refreshProjectLanes(environmentId, cwd);

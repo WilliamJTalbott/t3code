@@ -4,10 +4,10 @@
  */
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import type { EnvironmentId, LaneCreateResult, LaneInfo, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, LaneInfo, ProjectId, ThreadId } from "@t3tools/contracts";
 import { create } from "zustand";
 
-import { isLanePath } from "./lanes";
+import { isLanePath, projectTakesLanes } from "./lanes";
 import { randomUUID } from "./lib/utils";
 import { readProject } from "./state/entities";
 import { readProjectLanes } from "./state/lanes";
@@ -18,11 +18,10 @@ export type LaneDialogRequest =
       readonly environmentId: EnvironmentId;
       /** The project's main checkout. */
       readonly cwd: string;
+      readonly projectId: ProjectId;
       readonly suggestion?: string;
-      /** A started thread to move into the new lane. */
-      readonly moveThreadId?: ThreadId;
-      /** Runs once the lane exists; a message it returns is shown as the failure. */
-      readonly onCreated?: (lane: LaneCreateResult) => Promise<string | null> | string | null;
+      /** The started thread to move into the new lane. */
+      readonly moveThreadId: ThreadId;
     }
   | {
       readonly kind: "retire" | "land";
@@ -58,10 +57,10 @@ export function laneProjectRootForThread(thread: LaneMoveCandidate): string | nu
   if (isLanePath(thread.worktreePath)) return null;
   const project = readProject(scopeProjectRef(thread.environmentId, thread.projectId));
   if (!project || project.isScratch || !project.workspaceRoot) return null;
-  // Only once the project's machine has said it runs `lane` and the project has a recipe:
-  // opening the thread or a lane group reads that.
+  // Only once the project's machine has said it runs `lane`: opening the thread or a lane
+  // group reads that.
   const known = readProjectLanes(thread.environmentId, project.workspaceRoot);
-  if (!known?.available || !known.recipe) return null;
+  if (!projectTakesLanes(known, project.workspaceRoot)) return null;
   return project.workspaceRoot;
 }
 
@@ -73,6 +72,7 @@ export function openCreateLaneForThread(thread: LaneMoveCandidate) {
     kind: "create",
     environmentId: thread.environmentId,
     cwd,
+    projectId: thread.projectId,
     suggestion: thread.title,
     moveThreadId: thread.id,
   });

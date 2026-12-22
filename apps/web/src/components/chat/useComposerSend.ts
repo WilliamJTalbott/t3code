@@ -112,6 +112,8 @@ import {
 } from "../../lib/composerContextRecords";
 import { environmentServerConfigsAtom, serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { laneNameFromPrompt, laneSetupPrompt, projectTakesLanes } from "../../lanes";
+import { createLane, loadProjectLanes, readProjectLanes } from "../../state/lanes";
 import { startComposerTurn, threadEnvironment } from "../../state/threads";
 import { vcsEnvironment } from "../../state/vcs";
 import { runMobileComposerTransition } from "./draftHeroTransition";
@@ -427,6 +429,9 @@ export function useComposerSend(input: ComposerSendInput) {
     reportFailure: false,
   });
   const uploadThreadFeedback = useOrchestrationCommand(threadEnvironment.uploadFeedback, {
+    reportFailure: false,
+  });
+  const updateThreadMetadata = useOrchestrationCommand(threadEnvironment.updateMetadata, {
     reportFailure: false,
   });
   const refreshProviders = useAtomCommand(serverEnvironment.refreshProviders, {
@@ -1155,14 +1160,58 @@ export function useComposerSend(input: ComposerSendInput) {
       dispatchMode,
       freshContext: freshArm !== undefined,
     });
-    if (missingWorktreeBaseBranch) {
+    // Lanes (Maker fork): where the project takes lanes, a new worktree is a new lane, which the
+    // `lane` command makes from its own base once the message shows as sending.
+    let startsLane = false;
+    if (
+      (missingWorktreeBaseBranch || baseBranchForWorktree !== null) &&
+      multipleModelSelections === null &&
+      !activeProjectIsScratch
+    ) {
+      const draftBeforeLanes = useComposerDraftStore
+        .getState()
+        .getComposerDraft(composerDraftTarget);
+      sendInFlightRef.current = true;
+      const showsWait =
+        readProjectLanes(environmentId, activeProject.workspaceRoot) === null &&
+        isCurrentRouteThread();
+      if (showsWait) beginLocalDispatch({ preparingWorktree: true, submissionIntent });
+      const lanes = await loadProjectLanes(environmentId, activeProject.workspaceRoot).finally(
+        () => {
+          sendInFlightRef.current = false;
+          if (showsWait && isCurrentRouteThread()) resetLocalDispatch();
+        },
+      );
+      if (lanes === null) {
+        // Never a plain worktree where a lane was meant.
+        setThreadError(
+          threadIdForSend,
+          m(msg("Could not read this project's lanes. Send again once connected.")),
+        );
+        return;
+      }
+      startsLane = projectTakesLanes(lanes, activeProject.workspaceRoot);
+      if (
+        composerDraftContentChanged(
+          draftBeforeLanes,
+          useComposerDraftStore.getState().getComposerDraft(composerDraftTarget),
+        )
+      ) {
+        setThreadError(
+          threadIdForSend,
+          m(msg("Draft changed while preparing this message. Review it and send again.")),
+        );
+        return;
+      }
+    }
+    if (missingWorktreeBaseBranch && !startsLane) {
       setThreadError(
         threadIdForSend,
         m(msg("Select a base branch before sending in New worktree mode.")),
       );
       return;
     }
-    const prepareWorktree = baseBranchForWorktree !== null;
+    const prepareWorktree = baseBranchForWorktree !== null && !startsLane;
     // A project may set its worktrees up with its own commands, which run only once a person
     // has approved their text. Asking takes as long as the user does, so the draft is compared
     // across it like any other wait before a send.
@@ -1229,13 +1278,17 @@ export function useComposerSend(input: ComposerSendInput) {
     );
     const messageIdForSend = newMessageId();
     const messageCreatedAt = new Date().toISOString();
-    const outgoingMessageText = formatOutgoingPrompt({
-      provider: ctxSelectedProvider,
-      model: ctxSelectedModel,
-      models: ctxSelectedProviderModels,
-      effort: ctxSelectedPromptEffort,
-      text: messageTextForSend || ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
-    });
+    const formatOutgoing = (text: string) =>
+      formatOutgoingPrompt({
+        provider: ctxSelectedProvider,
+        model: ctxSelectedModel,
+        models: ctxSelectedProviderModels,
+        effort: ctxSelectedPromptEffort,
+        text,
+      });
+    const outgoingMessageText = formatOutgoing(
+      messageTextForSend || ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
+    );
     if (
       isCurrentRouteThread() &&
       composerRef.current?.validateProviderInput(outgoingMessageText) === false
@@ -1514,7 +1567,7 @@ export function useComposerSend(input: ComposerSendInput) {
     } else if (isCurrentRouteThread()) {
       beginLocalDispatch({
         providerInstanceId: ctxSelectedModelSelection.instanceId,
-        preparingWorktree: multipleModelSelections !== null || prepareWorktree,
+        preparingWorktree: multipleModelSelections !== null || prepareWorktree || startsLane,
         submissionIntent:
           submissionIntent === "background" && !isLocalDraftThread
             ? "foreground"
@@ -1602,8 +1655,13 @@ export function useComposerSend(input: ComposerSendInput) {
       : null;
     // Keep new-thread flows from reusing this draft while attachments and worktree setup settle.
     if (sentDraftThreadRef) markPromotedDraftThreadByRef(sentDraftThreadRef);
+    const laneName = laneNameFromPrompt(messageTextForSend);
+    const lanePromise = startsLane
+      ? createLane(environmentId, activeProject.workspaceRoot, laneName, { fresh: true })
+      : null;
     const wasFollowUpDraft = isFollowUpDraft(composerDraftTarget);
     const messageSent = Promise.withResolvers<void>();
+    // Held past the lane's setup, which can take minutes: a reload meanwhile still finds the draft.
     clearComposerDraftContent(composerDraftTarget, { keepSavedUntil: messageSent.promise });
     writeToEditor("");
 
@@ -1672,6 +1730,26 @@ export function useComposerSend(input: ComposerSendInput) {
       }
     }
 
+    const madeLane = await lanePromise;
+    const lane = madeLane?.ok ? madeLane.value : null;
+    // `lane` refuses without a recipe: the thread starts on the main lane and sets lanes up first.
+    const setsUpLanes = madeLane?.ok === false && madeLane.failure === "no_recipe";
+    if (failure === null && madeLane?.ok === false && !setsUpLanes) {
+      const refused = await settlePromise(async () => {
+        throw new Error(
+          madeLane.message || m(msg("The connection dropped while the lane was being made.")),
+        );
+      });
+      if (refused._tag === "Failure") failure = refused;
+    }
+    if (failure === null && lane && isServerThread) {
+      const moved = await updateThreadMetadata({
+        environmentId,
+        input: { threadId: threadIdForSend, worktreePath: lane.path, branch: lane.branch },
+      });
+      if (moved._tag === "Failure") failure = moved;
+    }
+
     let backgroundDraftOpened = false;
     let turnStartSucceeded = false;
     if (failure === null && turnAttachmentsResult._tag === "Success") {
@@ -1687,8 +1765,8 @@ export function useComposerSend(input: ComposerSendInput) {
                       modelSelection: threadCreateModelSelection,
                       runtimeMode,
                       interactionMode: DEFAULT_INTERACTION_MODE,
-                      branch: activeThreadBranch,
-                      worktreePath: activeThread.worktreePath,
+                      branch: startsLane ? (lane?.branch ?? null) : activeThreadBranch,
+                      worktreePath: lane?.path ?? activeThread.worktreePath,
                       createdAt: activeThread.createdAt,
                       ...(sendGroup ? { group: sendGroup } : {}),
                     },
@@ -1727,7 +1805,10 @@ export function useComposerSend(input: ComposerSendInput) {
         : null;
       if (backgroundThreadRef) beginBackgroundDraftSubmissionByRef(backgroundThreadRef);
       const finishProjectCheck =
-        baseBranchForWorktree === undefined && !sendQueuesBehindSetup && isCurrentRouteThread()
+        baseBranchForWorktree === undefined &&
+        !startsLane &&
+        !sendQueuesBehindSetup &&
+        isCurrentRouteThread()
           ? beginWorktreeSetup({ environmentId, threadId: threadIdForSend }, true)
           : undefined;
       const launch = startThreadTurn({
@@ -1739,7 +1820,14 @@ export function useComposerSend(input: ComposerSendInput) {
             role: "user",
             attachments: turnAttachmentsResult.value,
             ...withMessageContext({
-              text: outgoingMessageText,
+              text: setsUpLanes
+                ? formatOutgoing(
+                    laneSetupPrompt(
+                      laneName,
+                      messageTextForSend || ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
+                    ),
+                  )
+                : outgoingMessageText,
               context: buildOutgoingMessageContext(
                 boundAttachmentIds(turnAttachmentsResult.value, composerAttachmentsSnapshot),
               ),
@@ -1791,7 +1879,7 @@ export function useComposerSend(input: ComposerSendInput) {
             environmentId,
             input: {
               instanceId: ctxSelectedModelSelection.instanceId,
-              cwd: activeThread.worktreePath ?? activeProject.workspaceRoot,
+              cwd: lane?.path ?? activeThread.worktreePath ?? activeProject.workspaceRoot,
               fresh: true,
             },
           });
@@ -1855,6 +1943,15 @@ export function useComposerSend(input: ComposerSendInput) {
             ? newThreadId()
             : threadIdForSend,
         );
+        // The lane outlives the failed start, so sending again uses it rather than a second one.
+        if (lane) {
+          useComposerDraftStore.getState().setDraftThreadContext(draftId, {
+            branch: lane.branch,
+            worktreePath: lane.path,
+            envMode: "worktree",
+            workspaceExplicit: true,
+          });
+        }
         clearBackgroundDraftSubmissionByRef(scopeThreadRef(environmentId, threadIdForSend));
       }
       // Only an acknowledged send replaces its optimistic row, so a failed one leaves here.

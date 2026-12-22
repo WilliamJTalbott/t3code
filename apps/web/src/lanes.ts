@@ -3,7 +3,12 @@
  * command keeps at `<main's parent>/.lanes/<repo>/<name>`. These helpers only read paths; T3
  * never makes or deletes a lane's folder itself.
  */
-import { LANE_NAME_PATTERN, type ProjectIconColor, type ThreadGroup } from "@t3tools/contracts";
+import {
+  LANE_NAME_PATTERN,
+  type LanesListResult,
+  type ProjectIconColor,
+  type ThreadGroup,
+} from "@t3tools/contracts";
 
 const LANE_PATH = /^(.*)\/\.lanes\/([^/]+)\/([a-z0-9][a-z0-9-]{0,39})$/;
 
@@ -58,6 +63,60 @@ export function suggestLaneName(text: string): string {
     .replace(/^-+/, "")
     .slice(0, 40)
     .replace(/-+$/, "");
+}
+
+/**
+ * Whether lanes take the place of T3's own worktrees in the project at `workspaceRoot`: its
+ * machine runs `lane`, and the project is a whole checkout. A subfolder of a repository isn't,
+ * since its lanes would open at the repository's root.
+ */
+export function projectTakesLanes(
+  list: LanesListResult | null | undefined,
+  workspaceRoot: string | null | undefined,
+): list is LanesListResult {
+  if (!list?.available || !list.lanesDir || !workspaceRoot) return false;
+  return laneOfProject(`${normalize(list.lanesDir)}/x`, workspaceRoot) === "x";
+}
+
+const FILLER = new Set(
+  "a an and are as at be but can could do for from have hey hi i id im in into is it its just lets like me my need of on or our please so some that the then there this to us want we when with would you your".split(
+    " ",
+  ),
+);
+
+/** Names a lane after the prompt that starts it: its first few telling words. */
+export function laneNameFromPrompt(prompt: string): string {
+  const words = prompt
+    .toLowerCase()
+    // Links and context references say little and read badly as a branch.
+    .replace(/https?:\/\/\S+|\]\([^)]*\)/g, " ")
+    .replace(/['’]/g, "")
+    .split(/[^a-z0-9]+/)
+    .filter((word) => word !== "" && !FILLER.has(word));
+  const name = suggestLaneName(words.slice(0, 4).join(" "));
+  return name === "" || name === "main" ? "new-lane" : name;
+}
+
+/**
+ * What "New lane" sends in a project with no recipe: lanes get set up first, and the prompt
+ * waits in the thread. The `lanes` skill holds the steps.
+ */
+export function laneSetupPrompt(laneName: string, prompt: string): string {
+  return [
+    `Lanes aren't set up for this project yet. Set them up first, with the \`lanes\` skill (its "Started from T3" section).`,
+    `Don't start the task below. Set it aside, and when lanes work, create the lane \`${laneName}\` for it.`,
+    `**Task for later:**`,
+    prompt,
+  ].join("\n\n");
+}
+
+/** What "Configure lanes…" sends: first setup, or changes to a recipe. */
+export function laneConfigurePrompt(hasRecipe: boolean): string {
+  return hasRecipe
+    ? // oxlint-disable-next-line t3code/no-untranslated-copy -- a prompt for the agent
+      `Help me change how lanes work in this project, with the \`lanes\` skill (its "Started from T3" section). Show me the current setup first, then ask what I want to change.`
+    : // oxlint-disable-next-line t3code/no-untranslated-copy -- a prompt for the agent
+      `Set up lanes for this project, with the \`lanes\` skill (its "Started from T3" section). There is no task waiting.`;
 }
 
 const LANE_GROUP_PREFIX = "lane-";

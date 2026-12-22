@@ -486,6 +486,7 @@ import { ChatRightPanel } from "./chat/ChatRightPanel";
 import type { RightPanelTabsHandle } from "./RightPanelTabs";
 import { pastedSecretReferenceFiles } from "@t3tools/client-runtime/secret-request";
 import { useDraftEnvironmentRouting } from "./chat/useDraftEnvironmentRouting";
+import { useLaneSetupBannerItems } from "./chat/useLaneSetupBannerItems";
 import { branchMismatchBannerItem, extensionStatusBannerItem } from "./chat/ThreadActivityBanners";
 import { ThreadNow, ThreadSyncStatus } from "./chat/ThreadNow";
 import { threadRuntimeIsActive, type ThreadStructure } from "@t3tools/client-runtime/state/shell";
@@ -3217,6 +3218,18 @@ export default function ChatView(props: ChatViewProps) {
     messages,
   );
   const threadHandoffBannerItem = useThreadHandoffBannerItem(activeThreadShell);
+  const laneSetupItems = useLaneSetupBannerItems({
+    environmentId,
+    projectId: activeProject?.id ?? null,
+    workspaceRoot: activeProject?.workspaceRoot ?? null,
+    startsNewLane:
+      workspaceModesOffered &&
+      sendEnvMode === "worktree" &&
+      activeWorktreePath === null &&
+      multipleModelSelections === null &&
+      (isLocalDraftThread || canOverrideServerThreadEnvMode) &&
+      !isPreparingWorktree,
+  });
   const composerBannerItems = (() => {
     const handoffItems = threadHandoffBannerItem === null ? [] : [threadHandoffBannerItem];
     const fallbackSelection = draftFallback?.selection;
@@ -3290,6 +3303,7 @@ export default function ChatView(props: ChatViewProps) {
     if (!localCheckoutBranchMismatch || !showBranchMismatchBanner || !activeBranchMismatchKey) {
       return [
         ...feedbackBannerItems,
+        ...laneSetupItems,
         ...fallbackItems,
         ...limitRecoveryItems,
         ...extensionStatusItems,
