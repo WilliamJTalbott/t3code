@@ -1,6 +1,12 @@
 import { ComposerSelectControl } from "./chat/ComposerControl";
 import { ComposerContextLabel } from "./ComposerContextLabel";
-import { FolderGit2Icon, FolderGitIcon, FolderIcon, PlusIcon } from "lucide-react";
+import {
+  FolderGit2Icon,
+  FolderGitIcon,
+  FolderIcon,
+  PlusIcon,
+  SlidersHorizontalIcon,
+} from "lucide-react";
 import { memo, type MouseEvent as ReactMouseEvent } from "react";
 import { T, useGT, useMessages } from "gt-react";
 
@@ -18,6 +24,7 @@ import {
   SelectGroupLabel,
   SelectItem,
   SelectPopup,
+  SelectSeparator,
   SelectValue,
 } from "./ui/select";
 import { useAtomValue } from "@effect/atom-react";
@@ -25,11 +32,12 @@ import { shortcutLabelForCommand } from "../keybindings";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 import {
-  CREATE_LANE_MENU_VALUE,
+  CONFIGURE_LANES_MENU_VALUE,
   LaneIcon,
   type LaneWorkspace,
   laneMenuValue,
   laneOfMenuValue,
+  NEW_LANE_MENU_VALUE,
 } from "./useLaneWorkspace";
 
 const PREVIOUS_WORKTREE_SELECT_VALUE = "previous-worktree";
@@ -67,10 +75,11 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
   );
   const showPreviousWorktree = Boolean(previousWorktreeLabel && onUsePreviousWorktree);
   const mainLaneLabel = gt`Main lane`;
+  const newLaneLabel = gt`New lane`;
   // In a lane, or on main with lanes: name the lane, not the checkout.
   const laneLabel =
     lanes && !forceNewWorktree
-      ? (lanes.current ?? (effectiveEnvMode === "local" ? mainLaneLabel : null))
+      ? (lanes.current ?? (effectiveEnvMode === "local" ? mainLaneLabel : newLaneLabel))
       : null;
   const selectValue = lanes?.current ? laneMenuValue(lanes.current) : effectiveEnvMode;
   const envModeItems = [
@@ -79,7 +88,7 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
       label: lanes ? mainLaneLabel : resolveCurrentWorkspaceLabel(activeWorktreePath, m),
     },
     ...(lanes?.lanes ?? []).map((lane) => ({ value: laneMenuValue(lane.name), label: lane.name })),
-    ...(lanes ? [] : [{ value: "worktree", label: resolveEnvModeLabel("worktree", m) }]),
+    { value: "worktree", label: lanes ? newLaneLabel : resolveEnvModeLabel("worktree", m) },
     ...(!lanes && showPreviousWorktree && previousWorktreeLabel
       ? [{ value: PREVIOUS_WORKTREE_SELECT_VALUE, label: previousWorktreeLabel }]
       : []),
@@ -138,8 +147,12 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
       value={selectValue}
       onValueChange={(value: string | null) => {
         if (value === null || value === selectValue) return;
-        if (value === CREATE_LANE_MENU_VALUE) {
-          lanes?.create();
+        if (value === CONFIGURE_LANES_MENU_VALUE) {
+          lanes?.configure();
+          return;
+        }
+        if (value === NEW_LANE_MENU_VALUE && lanes?.create) {
+          lanes.create();
           return;
         }
         const lane = laneOfMenuValue(value);
@@ -220,10 +233,17 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
                 </span>
               </SelectItem>
             ))}
-            <SelectItem value={CREATE_LANE_MENU_VALUE}>
+            <SelectItem value={NEW_LANE_MENU_VALUE}>
               <span className="inline-flex items-center gap-1.5">
                 <PlusIcon className="size-3" />
-                <T>Create lane…</T>
+                {newLaneLabel}
+              </span>
+            </SelectItem>
+            <SelectSeparator />
+            <SelectItem value={CONFIGURE_LANES_MENU_VALUE}>
+              <span className="inline-flex items-center gap-1.5">
+                <SlidersHorizontalIcon className="size-3" />
+                <T>Configure lanes…</T>
               </span>
             </SelectItem>
           </SelectGroup>

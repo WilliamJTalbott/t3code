@@ -135,12 +135,18 @@ const make = Effect.gen(function* () {
   });
 
   const create: LaneCli["Service"]["create"] = Effect.fn("LaneCli.create")(function* (input) {
-    const output = yield* run(input.cwd, ["new", input.name], CHANGE_TIMEOUT);
+    const output = yield* run(
+      input.cwd,
+      ["new", input.name, ...(input.fresh === true ? ["--fresh"] : [])],
+      CHANGE_TIMEOUT,
+    );
     const path = lastLine(output.stdout);
     const url = /url: (\S+)/.exec(output.stderr)?.[1] ?? null;
     if (path.length === 0)
       return yield* new LaneCommandError({ failure: "failed", detail: "`lane new` gave no path." });
-    return { name: input.name, path, branch: input.name, url };
+    // `--fresh` may have numbered the name; the folder is the lane's name.
+    const name = path.slice(path.lastIndexOf("/") + 1);
+    return { name, path, branch: name, url };
   });
 
   const remove: LaneCli["Service"]["remove"] = Effect.fn("LaneCli.remove")(function* (input) {

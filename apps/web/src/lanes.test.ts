@@ -5,9 +5,12 @@ import {
   isLaneGroupId,
   laneGroupId,
   laneGroupOf,
+  laneNameFromPrompt,
   laneNameProblem,
+  laneSetupPrompt,
   laneOfProject,
   parseLanePath,
+  projectTakesLanes,
   suggestLaneName,
   withLaneGroups,
 } from "./lanes";
@@ -53,6 +56,43 @@ describe("lane names", () => {
   it("suggests a valid name from a title", () => {
     expect(suggestLaneName("Fix the header's logo!")).toBe("fix-the-header-s-logo");
     expect(laneNameProblem(suggestLaneName("x".repeat(30) + " — " + "y".repeat(30)))).toBeNull();
+  });
+});
+
+describe("new lanes", () => {
+  const list = {
+    available: true,
+    recipe: false,
+    policy: "manual",
+    lanesDir: "/Users/me/Projects/personal/.lanes/blog",
+    mainUrl: null,
+    lanes: [],
+  };
+
+  it("takes lanes with or without a recipe, but only in a whole checkout", () => {
+    expect(projectTakesLanes(list, "/Users/me/Projects/personal/blog")).toBe(true);
+    expect(projectTakesLanes(list, "/Users/me/Projects/personal/blog/apps/web")).toBe(false);
+    expect(
+      projectTakesLanes({ ...list, available: false }, "/Users/me/Projects/personal/blog"),
+    ).toBe(false);
+    expect(projectTakesLanes(null, "/Users/me/Projects/personal/blog")).toBe(false);
+  });
+
+  it("names a lane after its prompt", () => {
+    expect(laneNameFromPrompt("Can you please fix the header's nav on mobile?")).toBe(
+      "fix-headers-nav-mobile",
+    );
+    expect(laneNameFromPrompt("https://example.com/a/b")).toBe("new-lane");
+    expect(laneNameFromPrompt("main")).toBe("new-lane");
+    expect(laneNameFromPrompt("")).toBe("new-lane");
+    expect(laneNameProblem(laneNameFromPrompt(`${"long".repeat(30)} words`))).toBeNull();
+  });
+
+  it("keeps the whole prompt in the setup message", () => {
+    const text = laneSetupPrompt("fix-nav", "/plan Fix it\n\n- one");
+    expect(text).toContain("`fix-nav`");
+    expect(text.endsWith("/plan Fix it\n\n- one")).toBe(true);
+    expect(text.startsWith("/")).toBe(false);
   });
 });
 

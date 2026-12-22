@@ -1,36 +1,30 @@
 /**
- * Lanes (Maker fork): lanes as workspaces. The composer's workspace menu lists a project's lanes
- * beside its current checkout (the main lane) and offers "Create lane…", for projects the `lane`
- * command knows. A new thread can start in any lane; a started thread moves to a lane only
- * through a lane picked there or an explicit "Create lane…".
+ * Lanes (Maker fork): the workspace menu's lanes, "New lane" and "Configure lanes…". A new thread's
+ * lane is made on send (useComposerSend); a started thread moves only through this menu.
  */
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import type {
-  EnvironmentId,
-  LaneCreateResult,
-  LaneInfo,
-  ProjectId,
-  ThreadId,
-} from "@t3tools/contracts";
+import type { EnvironmentId, LaneInfo, ProjectId, ThreadId } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react";
 import { FolderIcon } from "lucide-react";
 
 import { type DraftId, useComposerDraftStore } from "../composerDraftStore";
 import { openLaneDialog } from "../laneDialogStore";
-import { laneOfProject } from "../lanes";
+import { laneOfProject, projectTakesLanes } from "../lanes";
 import { useProjectLanes } from "../state/lanes";
 import { threadEnvironment } from "../state/threads";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { toastManager } from "./ui/toast";
+import { useConfigureLanes } from "../hooks/useConfigureLanes";
 
 /** A lane is a folder of its own. */
 export const LaneIcon = FolderIcon;
 
 /** A workspace menu value that picks the lane `name`. */
 export const laneMenuValue = (name: string) => `lane:${name}`;
-export const CREATE_LANE_MENU_VALUE = "create-lane";
+export const NEW_LANE_MENU_VALUE = "worktree";
+export const CONFIGURE_LANES_MENU_VALUE = "configure-lanes";
 export const laneOfMenuValue = (value: string) =>
   value.startsWith("lane:") ? value.slice("lane:".length) : null;
 
@@ -39,10 +33,12 @@ export interface LaneWorkspace {
   /** The lane the thread is in; null for main (the project root). */
   readonly current: string | null;
   readonly pick: (name: string | null) => void;
-  readonly create: () => void;
+  /** Null for a new thread, whose lane is made on send. */
+  readonly create: (() => void) | null;
+  readonly configure: () => void;
 }
 
-/** Null when the project has no lane recipe and no lanes, or the thread is in another worktree. */
+/** Null where lanes can't be made (no git, no `lane`), or when the thread is in another worktree. */
 export function useLaneWorkspace({
   environmentId,
   threadId,
@@ -63,12 +59,13 @@ export function useLaneWorkspace({
   const gt = useGT();
   const m = useMessages();
   const { list } = useProjectLanes(environmentId, workspaceRoot);
+  const configureLanes = useConfigureLanes();
   const setDraftThreadContext = useComposerDraftStore((store) => store.setDraftThreadContext);
   const updateThreadMetadata = useOrchestrationCommand(threadEnvironment.updateMetadata, {
     reportFailure: false,
   });
 
-  if (!workspaceRoot || !list?.available || (!list.recipe && list.lanes.length === 0)) return null;
+  if (!workspaceRoot || !projectTakesLanes(list, workspaceRoot)) return null;
   const current = laneOfProject(worktreePath, workspaceRoot);
   // A thread in an ordinary worktree keeps the menu it had.
   if (worktreePath !== null && current === null) return null;
@@ -110,15 +107,15 @@ export function useLaneWorkspace({
       kind: "create",
       environmentId,
       cwd: workspaceRoot,
-      ...(isServerThread
-        ? { moveThreadId: threadId }
-        : { onCreated: (lane: LaneCreateResult) => moveTo(lane) }),
+      projectId,
+      moveThreadId: threadId,
     });
 
   return {
     lanes: list.lanes,
     current,
     pick: (name) => void pick(name),
-    create,
+    create: isServerThread ? create : null,
+    configure: () => void configureLanes(scopeProjectRef(environmentId, projectId), workspaceRoot),
   };
 }

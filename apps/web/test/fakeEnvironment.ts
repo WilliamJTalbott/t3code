@@ -463,6 +463,16 @@ const subscribe = <A>(first: ReadonlyArray<A>, register?: (queue: Queue.Queue<A>
 
 type RpcHandler = (input: never, environmentId: EnvironmentId) => unknown;
 const handlers: Record<string, RpcHandler> = {
+  // No `lane` command on this machine (Maker fork).
+  [WS_METHODS.lanesList]: () =>
+    Effect.succeed({
+      available: false,
+      recipe: false,
+      policy: "manual",
+      lanesDir: null,
+      mainUrl: null,
+      lanes: [],
+    }),
   // Recorded, and accepted only when the scenario asks, since a pending command holds every
   // later command on its thread. Accepted commands' events never arrive.
   [ORCHESTRATION_V2_WS_METHODS.dispatchCommand]: (command: OrchestrationV2Command) =>

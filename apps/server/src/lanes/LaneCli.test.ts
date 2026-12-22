@@ -82,6 +82,20 @@ it.effect("takes the new lane's path from stdout and its URL from stderr", () =>
   ),
 );
 
+it.effect("asks for a fresh lane and reports the name it got", () =>
+  Effect.gen(function* () {
+    const lanes = yield* LaneCli.LaneCli;
+    const lane = yield* lanes.create({ cwd: "/p/blog", name: "fix-nav", fresh: true });
+    expect(lane.name).toBe("fix-nav-2");
+    expect(lane.branch).toBe("fix-nav-2");
+  }).pipe(
+    withLane((args) => {
+      expect(args).toEqual(["new", "fix-nav", "--fresh"]);
+      return output(0, "/p/.lanes/blog/fix-nav-2\n");
+    }),
+  ),
+);
+
 it.effect("tells a missing recipe and a dirty lane apart from other failures", () =>
   Effect.gen(function* () {
     const lanes = yield* LaneCli.LaneCli;
