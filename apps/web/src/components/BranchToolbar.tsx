@@ -1,3 +1,4 @@
+import { LaneChanges } from "./LaneChanges";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { contextMenuSourceOf } from "../contextMenuSource";
 import {
@@ -588,9 +589,7 @@ const RunContextSelector = memo(function RunContextSelector({
                     <span className="flex min-w-0 items-center gap-1.5">
                       <LaneIcon className="size-3" />
                       <span className="min-w-0 truncate">{lane.name}</span>
-                      {lane.changes > 0 ? (
-                        <span className="text-muted-foreground text-xs">±{lane.changes}</span>
-                      ) : null}
+                      <LaneChanges count={lane.changes} className="text-muted-foreground" />
                     </span>
                   </MenuRadioItem>
                 ))}
