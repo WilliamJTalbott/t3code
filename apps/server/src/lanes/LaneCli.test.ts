@@ -96,6 +96,16 @@ it.effect("asks for a fresh lane and reports the name it got", () =>
   ),
 );
 
+it.effect("says when a fresh lane's name is taken", () =>
+  Effect.gen(function* () {
+    const lanes = yield* LaneCli.LaneCli;
+    const taken = yield* Effect.flip(
+      lanes.create({ cwd: "/p/blog", name: "fix-nav", fresh: true }),
+    );
+    expect(taken.failure).toBe("name_taken");
+  }).pipe(withLane(() => output(7, "", "lane: there is already a branch called fix-nav\n"))),
+);
+
 it.effect("tells a missing recipe and a dirty lane apart from other failures", () =>
   Effect.gen(function* () {
     const lanes = yield* LaneCli.LaneCli;

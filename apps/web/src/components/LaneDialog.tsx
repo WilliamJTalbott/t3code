@@ -44,6 +44,11 @@ export function LaneDialogHost() {
     <DialogWindow key={request.key} onWindowClosed={close}>
       {request.kind === "create" ? (
         <CreateLaneDialog request={request} close={close} />
+      ) : request.kind === "name" ? (
+        <NameLaneDialog
+          request={request}
+          close={(name) => closeLaneDialog(request, name ?? null)}
+        />
       ) : request.kind === "land" ? (
         <LandLaneDialog request={request} close={close} />
       ) : (
@@ -51,6 +56,21 @@ export function LaneDialogHost() {
       )}
     </DialogWindow>
   );
+}
+
+/** Why `lane` would refuse the name, or null. */
+function useLaneNameProblem(name: string): string | null {
+  const gt = useGT();
+  switch (laneNameProblem(name)) {
+    case "empty":
+      return gt`Name the lane`;
+    case "main":
+      return gt`main is the project itself`;
+    case "pattern":
+      return gt`Lowercase letters, digits and dashes, starting with a letter or digit (40 at most)`;
+    case null:
+      return null;
+  }
 }
 
 function CreateLaneDialog({
@@ -79,16 +99,8 @@ function CreateLaneDialog({
         : !list.recipe
           ? noRecipe
           : null;
-  const nameProblem = laneNameProblem(name);
-  const problem =
-    unavailable ??
-    (nameProblem === "empty"
-      ? gt`Name the lane`
-      : nameProblem === "main"
-        ? gt`main is the project itself`
-        : nameProblem === "pattern"
-          ? gt`Lowercase letters, digits and dashes, starting with a letter or digit (40 at most)`
-          : null);
+  const nameProblem = useLaneNameProblem(name);
+  const problem = unavailable ?? nameProblem;
 
   const moveThread = async (lane: LaneCreateResult): Promise<string | null> => {
     const result = await updateThreadMetadata({
@@ -205,7 +217,103 @@ function CreateLaneDialog({
   );
 }
 
-type LaneActionRequest = Exclude<Request, { kind: "create" }>;
+/** Names a new thread's lane. Nothing is made until the thread's first message is sent. */
+function NameLaneDialog({
+  request,
+  close,
+}: {
+  request: Extract<Request, { kind: "name" }>;
+  close: (name?: string) => void;
+}) {
+  const gt = useGT();
+  const [name, setName] = useState(request.suggestion);
+  const { list } = useProjectLanes(request.environmentId, request.cwd);
+  const configureLanes = useConfigureLanes();
+  const trimmed = name.trim();
+  const nameProblem = useLaneNameProblem(name);
+  const problem =
+    nameProblem ??
+    (request.refused !== undefined && trimmed === request.suggestion
+      ? request.refused
+      : list?.lanes.some((lane) => lane.name === trimmed)
+        ? gt`There is already a lane called ${trimmed}.`
+        : null);
+  const needsSetup = list?.available === true && !list.recipe;
+
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) close();
+      }}
+    >
+      <DialogPopup className="sm:max-w-md">
+        <form
+          className="flex min-h-0 flex-col"
+          onSubmit={(event) => {
+            event.preventDefault();
+            // The dialog is portaled out of the composer, but React still bubbles to its form.
+            event.stopPropagation();
+            if (!problem) close(trimmed);
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>
+              <span className="flex items-center gap-2">
+                <GitBranchIcon className="size-4" />
+                <T>Name the new lane</T>
+              </span>
+            </DialogTitle>
+            <DialogDescription>
+              {needsSetup
+                ? gt`Lanes aren't set up for this project yet. Your first message sets them up, then makes this lane.`
+                : gt`The lane is made when you send your first message.`}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogPanel>
+            <Input
+              aria-label={gt`Lane name`}
+              autoFocus
+              placeholder={gt`lane-name`}
+              value={name}
+              maxLength={40}
+              onFocus={(event) => event.target.select()}
+              onChange={(event) => setName(event.target.value)}
+            />
+            <p className="mt-2 text-muted-foreground text-xs">
+              {(trimmed !== "" ? problem : null) ?? gt`Also the branch name.`}
+            </p>
+          </DialogPanel>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => close()}>
+              <T>Cancel</T>
+            </Button>
+            {needsSetup ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  close();
+                  void configureLanes(
+                    scopeProjectRef(request.environmentId, request.projectId),
+                    request.cwd,
+                  );
+                }}
+              >
+                <T>Configure lanes…</T>
+              </Button>
+            ) : null}
+            <Button type="submit" disabled={problem !== null}>
+              <T>Use this name</T>
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogPopup>
+    </Dialog>
+  );
+}
+
+type LaneActionRequest = Extract<Request, { kind: "retire" | "land" }>;
 
 /** What `lane land` names a squash commit without a message. */
 const defaultSubject = (name: string) => {
