@@ -41,7 +41,9 @@ if [[ "$os" == Darwin ]]; then
   app="/Applications/T3 Code (Beta).app"
   installed="$(defaults read "$app/Contents/Info" CFBundleShortVersionString 2>/dev/null || echo none)"
   # The own build is ad-hoc signed; an official build (Team ID) means it was replaced.
-  codesign -dv "$app" 2>&1 | grep -q '^Signature=adhoc' && own=true
+  # Captured first: with pipefail, grep -q closing the pipe early fails codesign.
+  signature="$(codesign -dv "$app" 2>&1 || true)"
+  grep -q '^Signature=adhoc' <<<"$signature" && own=true
 else
   # The own build lives in the home folder (maker/install-linux.sh).
   marker="$HOME/.local/opt/t3code-maker/MAKER_VERSION"
