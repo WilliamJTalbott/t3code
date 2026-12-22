@@ -7,21 +7,24 @@ import { threadRuntimeCanArchive } from "@t3tools/client-runtime/state/models";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { LaneCreateResult } from "@t3tools/contracts";
+import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 import { GitBranchIcon, GitBranchMinusIcon, PlaneLandingIcon } from "lucide-react";
 import { useState } from "react";
 
 import { useConfigureLanes } from "../hooks/useConfigureLanes";
 import { useThreadActions } from "../hooks/useThreadActions";
-import { laneNameProblem, suggestLaneName } from "../lanes";
+import { laneLandPrompt, laneNameProblem, suggestLaneName } from "../lanes";
 import {
   closeLaneDialog,
   type LaneDialogRequest as Request,
   useLaneDialogRequest,
 } from "../laneDialogStore";
 import { createLane, landLane, removeLane, useProjectLanes } from "../state/lanes";
+import { newMessageId } from "../lib/utils";
 import { threadEnvironment } from "../state/threads";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
+import { buildThreadRouteParams } from "../threadRoutes";
 import { DialogWindow } from "./DialogWindow";
 import { Button } from "./ui/button";
 import {
@@ -321,66 +324,141 @@ const defaultSubject = (name: string) => {
   return words.charAt(0).toUpperCase() + words.slice(1);
 };
 
+/** The lane's thread the user last talked to. Subagents work for another thread. */
+function latestLaneThread(threads: LaneActionRequest["threads"]) {
+  const at = (thread: (typeof threads)[number]) =>
+    Date.parse(thread.latestUserMessageAt ?? thread.createdAt);
+  return threads
+    .filter((thread) => thread.lineage.relationshipToParent !== "subagent")
+    .reduce<(typeof threads)[number] | null>(
+      (latest, thread) => (latest === null || at(thread) > at(latest) ? thread : latest),
+      null,
+    );
+}
+
+/** Has the lane's latest thread fix what stopped a landing and finish it. False when it can't. */
+function useLandHandoff() {
+  const gt = useGT();
+  const navigate = useNavigate();
+  const startThreadTurn = useOrchestrationCommand(threadEnvironment.startTurn, {
+    reportFailure: false,
+  });
+  return async (
+    { lane, threads }: LaneActionRequest,
+    reason: string,
+    message: string | null,
+    toastId: string,
+  ): Promise<boolean> => {
+    const thread = latestLaneThread(threads);
+    if (!thread) return false;
+    const result = await startThreadTurn({
+      environmentId: thread.environmentId,
+      input: {
+        threadId: thread.id,
+        message: {
+          messageId: newMessageId(),
+          role: "user",
+          text: laneLandPrompt({ laneName: lane.name, reason, message }),
+          attachments: [],
+        },
+        runtimeMode: thread.runtimeMode,
+        interactionMode: thread.interactionMode,
+      },
+    });
+    if (result._tag === "Failure") return false;
+    toastManager.update(toastId, {
+      type: "info",
+      title: gt`${lane.name}'s agent is finishing the landing`,
+      description: reason.split("\n")[0] ?? "",
+      actionProps: {
+        children: gt`Open thread`,
+        onClick: () => {
+          toastManager.close(toastId);
+          void navigate({
+            to: "/$environmentId/$threadId",
+            params: buildThreadRouteParams(scopeThreadRef(thread.environmentId, thread.id)),
+          });
+        },
+      },
+      timeout: 10_000,
+    });
+    return true;
+  };
+}
+
+/** Lanes landing now, by path: the dialog closes while its checks run, so it could be reopened. */
+const landing = new Set<string>();
+
 function LandLaneDialog({ request, close }: { request: LaneActionRequest; close: () => void }) {
   const gt = useGT();
   const { settleThread } = useThreadActions();
   const { lane, threads, landMode } = request;
+  const handOff = useLandHandoff();
   const [message, setMessage] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<{ text: string; hint: string | null } | null>(null);
   const working = threads.filter((thread) => !threadRuntimeCanArchive(thread.runtime));
-  const blocked =
-    working.length > 0
+  const blocked = landing.has(lane.path)
+    ? gt`The lane is landing already.`
+    : working.length > 0
       ? gt`Stop the lane's working threads first.`
-      : lane.changes > 0
-        ? gt`The lane has ${String(lane.changes)} uncommitted changes. Commit what should land first, or ask the lane's agent to land it.`
-        : null;
+      : null;
+  const takesMessage = lane.changes > 0 || (landMode === "squash" && lane.ahead > 0);
 
-  const submit = async () => {
-    if (busy || blocked) return;
-    setBusy(true);
-    setError(null);
-    const result = await landLane(
-      request.environmentId,
-      request.cwd,
-      lane.name,
-      landMode === "squash" && message.trim() ? message.trim() : null,
-    );
+  const land = async (toastId: string) => {
+    const commitMessage = takesMessage && message.trim() ? message.trim() : null;
+    const result = await landLane(request.environmentId, request.cwd, lane.name, commitMessage);
     if (!result.ok) {
-      setBusy(false);
-      if (result.failure === "interrupted") return;
-      setError({
-        text: result.message,
-        hint:
-          result.failure === "conflicts"
-            ? gt`Ask the agent in one of the lane's threads to land it: it resolves the conflicts and finishes. Or resolve them yourself and land again.`
-            : result.failure === "check_failed"
-              ? gt`Fix the failure in the lane, commit, and land again.`
-              : null,
+      if (result.failure === "interrupted") {
+        toastManager.close(toastId);
+        return;
+      }
+      const fixable = result.failure === "conflicts" || result.failure === "check_failed";
+      if (fixable && (await handOff(request, result.message, commitMessage, toastId))) return;
+      toastManager.update(toastId, {
+        type: "error",
+        title: gt`${lane.name} didn't land`,
+        description: fixable
+          ? `${result.message}\n${gt`Start a thread in the lane and ask it to land, or fix it yourself and land again.`}`
+          : result.message,
+        timeout: 0,
       });
       return;
     }
     const landed = result.value;
     if (landed.outcome === "pr") {
-      toastManager.add({
+      toastManager.update(toastId, {
         type: "success",
         title: gt`Opened a pull request for ${lane.name}`,
         description: landed.prUrl ?? landed.detail,
+        timeout: 5000,
       });
-    } else {
-      for (const thread of threads) {
-        await settleThread(scopeThreadRef(thread.environmentId, thread.id));
-      }
-      toastManager.add({
-        type: "success",
-        title:
-          landed.outcome === "landed"
-            ? gt`Lane ${lane.name} landed`
-            : gt`Lane ${lane.name} had nothing to land and is retired`,
-        description: landed.detail.split("\n")[0] ?? "",
-      });
+      return;
     }
+    for (const thread of threads) {
+      await settleThread(scopeThreadRef(thread.environmentId, thread.id));
+    }
+    toastManager.update(toastId, {
+      type: landed.notice ? "warning" : "success",
+      title:
+        landed.outcome === "landed"
+          ? gt`Lane ${lane.name} landed`
+          : gt`Lane ${lane.name} had nothing to land and is retired`,
+      description:
+        landed.notice ?? landed.detail.split("\n").find((line) => line.startsWith("landed ")) ?? "",
+      // A notice names edits or a push the user still has to see to.
+      timeout: landed.notice ? 0 : 5000,
+    });
+  };
+
+  const submit = () => {
+    if (blocked) return;
+    landing.add(lane.path);
+    const toastId = toastManager.add({
+      type: "loading",
+      title: gt`Landing ${lane.name}…`,
+      timeout: 0,
+    });
     close();
+    void land(toastId).finally(() => landing.delete(lane.path));
   };
 
   const description =
@@ -394,7 +472,7 @@ function LandLaneDialog({ request, close }: { request: LaneActionRequest; close:
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open && !busy) close();
+        if (!open) close();
       }}
     >
       <DialogPopup className="sm:max-w-md">
@@ -402,7 +480,7 @@ function LandLaneDialog({ request, close }: { request: LaneActionRequest; close:
           className="flex min-h-0 flex-col"
           onSubmit={(event) => {
             event.preventDefault();
-            void submit();
+            submit();
           }}
         >
           <DialogHeader>
@@ -416,11 +494,17 @@ function LandLaneDialog({ request, close }: { request: LaneActionRequest; close:
           </DialogHeader>
           <DialogPanel>
             <p className="text-sm">
-              {lane.ahead > 0
-                ? gt`${String(lane.ahead)} commits to land.`
-                : gt`Nothing to land: the lane's work is already in main. Landing retires it.`}
+              {[
+                lane.ahead > 0 ? gt`Commits to land: ${String(lane.ahead)}.` : null,
+                lane.changes > 0
+                  ? gt`Uncommitted files, committed as part of it: ${String(lane.changes)}.`
+                  : null,
+              ]
+                .filter((line) => line !== null)
+                .join(" ") ||
+                gt`Nothing to land: the lane's work is already in main. Landing retires it.`}
             </p>
-            {landMode === "squash" && lane.ahead > 0 ? (
+            {takesMessage ? (
               <label className="mt-3 block space-y-1.5">
                 <span className="text-muted-foreground text-xs">
                   <T>Commit message</T>
@@ -428,26 +512,18 @@ function LandLaneDialog({ request, close }: { request: LaneActionRequest; close:
                 <Input
                   value={message}
                   placeholder={defaultSubject(lane.name)}
-                  disabled={busy}
                   onChange={(event) => setMessage(event.target.value)}
                 />
               </label>
             ) : null}
-            {blocked || error ? (
-              <div className="mt-2 space-y-1 text-xs">
-                <p className="whitespace-pre-wrap text-destructive-foreground">
-                  {error?.text ?? blocked}
-                </p>
-                {error?.hint ? <p className="text-muted-foreground">{error.hint}</p> : null}
-              </div>
-            ) : null}
+            {blocked ? <p className="mt-2 text-destructive-foreground text-xs">{blocked}</p> : null}
           </DialogPanel>
           <DialogFooter>
-            <Button type="button" variant="outline" disabled={busy} onClick={close}>
+            <Button type="button" variant="outline" onClick={close}>
               <T>Cancel</T>
             </Button>
-            <Button type="submit" disabled={busy || blocked !== null}>
-              {busy ? gt`Landing…` : landMode === "pr" ? gt`Open pull request` : gt`Land lane`}
+            <Button type="submit" disabled={blocked !== null}>
+              {landMode === "pr" ? gt`Open pull request` : gt`Land lane`}
             </Button>
           </DialogFooter>
         </form>

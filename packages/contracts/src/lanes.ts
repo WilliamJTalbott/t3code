@@ -87,6 +87,8 @@ export const LaneLandResult = Schema.Struct({
   prUrl: Schema.NullOr(Schema.String),
   /** `lane`'s report, e.g. "landed toast in main (5df1f10, squash)". */
   detail: Schema.String,
+  /** What the user should know although it landed: edits of theirs in the stash, or a failed push. */
+  notice: Schema.optional(Schema.String),
 });
 export type LaneLandResult = typeof LaneLandResult.Type;
 

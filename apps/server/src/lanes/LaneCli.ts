@@ -167,10 +167,15 @@ const make = Effect.gen(function* () {
     );
     const detail = laneMessage(output.stderr);
     const prUrl = /^https?:\/\/\S+$/.exec(lastLine(output.stdout))?.[0] ?? null;
+    const notice = detail
+      .split("\n")
+      .filter((line) => /^(kept main's edits|landed in local) /.test(line))
+      .join("\n");
     return {
       outcome: prUrl ? "pr" : /^landed /m.test(detail) ? "landed" : "nothing",
       prUrl,
       detail,
+      ...(notice ? { notice } : {}),
     } as const;
   });
 
