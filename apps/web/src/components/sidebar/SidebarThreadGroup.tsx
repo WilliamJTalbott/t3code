@@ -55,6 +55,7 @@ import { cn } from "~/lib/utils";
 import { isLaneGroupId, parseLanePath } from "../../lanes";
 import { readThreadShells } from "../../state/entities";
 import { useProjectLanes } from "../../state/lanes";
+import { LaneChanges } from "../LaneChanges";
 import { openLaneDialog } from "../../laneDialogStore";
 import { textDirection } from "~/textDirection";
 import { ThreadGroupIcon } from "../ProjectFavicon";
@@ -474,11 +475,7 @@ export function SidebarThreadGroup(props: {
         </SharedTooltipTrigger>
         {lane ? (
           <span className="flex shrink-0 items-center gap-1 text-xs font-normal text-secondary-label tabular-nums">
-            {lane.changes > 0 ? (
-              <span aria-label={gt`${String(lane.changes)} uncommitted changes`}>
-                ±{lane.changes}
-              </span>
-            ) : null}
+            <LaneChanges count={lane.changes} />
             {lane.ahead > 0 ? (
               <span aria-label={gt`${String(lane.ahead)} commits ahead`}>↑{lane.ahead}</span>
             ) : null}
