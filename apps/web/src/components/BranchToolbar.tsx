@@ -292,7 +292,11 @@ const RunContextSelector = memo(function RunContextSelector({
   const forceNewWorktree = offersWorkspaceModes && requestedForceNewWorktree;
   const effectiveEnvMode = offersWorkspaceModes ? requestedEnvMode : "local";
   const mainLaneLabel = gt`Main lane`;
-  const newLaneLabel = gt`New lane`;
+  // Picking it again renames the lane.
+  const newLaneLabel =
+    lanes?.newName && !lanes.current && effectiveEnvMode === "worktree"
+      ? gt`New lane: ${lanes.newName}`
+      : gt`New lane`;
   const laneLabel =
     lanes && !forceNewWorktree
       ? (lanes.current ?? (effectiveEnvMode === "local" ? mainLaneLabel : newLaneLabel))
@@ -569,8 +573,7 @@ const RunContextSelector = memo(function RunContextSelector({
                     if (lanes.current) lanes.pick(null);
                     else onEnvModeChange("local");
                   } else if (value === NEW_LANE_MENU_VALUE) {
-                    if (lanes.create) lanes.create();
-                    else onEnvModeChange("worktree");
+                    lanes.create(() => onEnvModeChange("worktree"));
                   }
                 }}
               >

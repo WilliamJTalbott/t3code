@@ -75,7 +75,11 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
   );
   const showPreviousWorktree = Boolean(previousWorktreeLabel && onUsePreviousWorktree);
   const mainLaneLabel = gt`Main lane`;
-  const newLaneLabel = gt`New lane`;
+  // Picking it again renames the lane.
+  const newLaneLabel =
+    lanes?.newName && !lanes.current && effectiveEnvMode === "worktree"
+      ? gt`New lane: ${lanes.newName}`
+      : gt`New lane`;
   // In a lane, or on main with lanes: name the lane, not the checkout.
   const laneLabel =
     lanes && !forceNewWorktree
@@ -146,13 +150,14 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
       modal={false}
       value={selectValue}
       onValueChange={(value: string | null) => {
-        if (value === null || value === selectValue) return;
-        if (value === CONFIGURE_LANES_MENU_VALUE) {
-          lanes?.configure();
+        if (value === null) return;
+        if (value === NEW_LANE_MENU_VALUE && lanes) {
+          lanes.create(() => onEnvModeChange("worktree"));
           return;
         }
-        if (value === NEW_LANE_MENU_VALUE && lanes?.create) {
-          lanes.create();
+        if (value === selectValue) return;
+        if (value === CONFIGURE_LANES_MENU_VALUE) {
+          lanes?.configure();
           return;
         }
         const lane = laneOfMenuValue(value);

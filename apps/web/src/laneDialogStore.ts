@@ -24,6 +24,18 @@ export type LaneDialogRequest =
       readonly moveThreadId: ThreadId;
     }
   | {
+      /** Names a new thread's lane, which its first message then makes. */
+      readonly kind: "name";
+      readonly environmentId: EnvironmentId;
+      readonly cwd: string;
+      readonly projectId: ProjectId;
+      readonly suggestion: string;
+      /** Why `suggestion` was refused, when it was. */
+      readonly refused?: string;
+      /** Called once, with null when the user backs out. */
+      readonly onDone: (name: string | null) => void;
+    }
+  | {
       readonly kind: "retire" | "land";
       readonly environmentId: EnvironmentId;
       readonly cwd: string;
@@ -38,12 +50,22 @@ type Open = LaneDialogRequest & { readonly key: string };
 export const useLaneDialogRequest = create<{ request: Open | null }>(() => ({ request: null }));
 
 export function openLaneDialog(request: LaneDialogRequest) {
+  const replaced = useLaneDialogRequest.getState().request;
+  if (replaced) closeLaneDialog(replaced);
   useLaneDialogRequest.setState({ request: { ...request, key: randomUUID() } });
 }
 
-export function closeLaneDialog(request: Open) {
-  if (useLaneDialogRequest.getState().request === request)
-    useLaneDialogRequest.setState({ request: null });
+export function closeLaneDialog(request: Open, name: string | null = null) {
+  if (useLaneDialogRequest.getState().request !== request) return;
+  useLaneDialogRequest.setState({ request: null });
+  if (request.kind === "name") request.onDone(name);
+}
+
+/** Asks for a new lane's name; null when the user backs out. */
+export function askLaneName(
+  request: Omit<Extract<LaneDialogRequest, { kind: "name" }>, "kind" | "onDone">,
+): Promise<string | null> {
+  return new Promise((resolve) => openLaneDialog({ ...request, kind: "name", onDone: resolve }));
 }
 
 type LaneMoveCandidate = Pick<

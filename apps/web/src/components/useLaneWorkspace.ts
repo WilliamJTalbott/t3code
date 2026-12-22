@@ -9,9 +9,14 @@ import type { EnvironmentId, LaneInfo, ProjectId, ThreadId } from "@t3tools/cont
 import { useGT, useMessages } from "gt-react";
 import { FolderIcon } from "lucide-react";
 
-import { type DraftId, useComposerDraftStore } from "../composerDraftStore";
+import {
+  type DraftId,
+  readComposerDraftPrompt,
+  useComposerDraftStore,
+} from "../composerDraftStore";
 import { openLaneDialog } from "../laneDialogStore";
-import { laneOfProject, projectTakesLanes } from "../lanes";
+import { laneNameFromPrompt, laneOfProject, projectTakesLanes } from "../lanes";
+import { setNewLaneName, useNewLaneName } from "../newLaneNameStore";
 import { useProjectLanes } from "../state/lanes";
 import { threadEnvironment } from "../state/threads";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
@@ -33,8 +38,13 @@ export interface LaneWorkspace {
   /** The lane the thread is in; null for main (the project root). */
   readonly current: string | null;
   readonly pick: (name: string | null) => void;
-  /** Null for a new thread, whose lane is made on send. */
-  readonly create: (() => void) | null;
+  /** The name given to the lane a new thread will start in. */
+  readonly newName: string | null;
+  /**
+   * Asks for a name. A new thread then runs `startNew`, and its lane is made on send; a started
+   * thread's lane is made at once.
+   */
+  readonly create: (startNew: () => void) => void;
   readonly configure: () => void;
 }
 
@@ -59,6 +69,7 @@ export function useLaneWorkspace({
   const gt = useGT();
   const m = useMessages();
   const { list } = useProjectLanes(environmentId, workspaceRoot);
+  const newName = useNewLaneName(threadId);
   const configureLanes = useConfigureLanes();
   const setDraftThreadContext = useComposerDraftStore((store) => store.setDraftThreadContext);
   const updateThreadMetadata = useOrchestrationCommand(threadEnvironment.updateMetadata, {
@@ -102,20 +113,31 @@ export function useLaneWorkspace({
       toastManager.add({ type: "error", title: gt`Could not move`, description: failure });
   };
 
-  const create = () =>
+  const create = (startNew: () => void) => {
+    const project = { environmentId, cwd: workspaceRoot, projectId };
+    if (isServerThread) {
+      openLaneDialog({ kind: "create", ...project, moveThreadId: threadId });
+      return;
+    }
+    const prompt = readComposerDraftPrompt(draftId ?? scopeThreadRef(environmentId, threadId));
     openLaneDialog({
-      kind: "create",
-      environmentId,
-      cwd: workspaceRoot,
-      projectId,
-      moveThreadId: threadId,
+      kind: "name",
+      ...project,
+      suggestion: newName ?? laneNameFromPrompt(prompt ?? ""),
+      onDone: (name) => {
+        if (name === null) return;
+        setNewLaneName(threadId, name);
+        startNew();
+      },
     });
+  };
 
   return {
     lanes: list.lanes,
     current,
     pick: (name) => void pick(name),
-    create: isServerThread ? create : null,
+    newName,
+    create,
     configure: () => void configureLanes(scopeProjectRef(environmentId, projectId), workspaceRoot),
   };
 }

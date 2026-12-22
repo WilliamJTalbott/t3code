@@ -84,7 +84,7 @@ const FILLER = new Set(
   ),
 );
 
-/** Names a lane after the prompt that starts it: its first few telling words. */
+/** Suggests a lane name from a prompt, its first few telling words; "" when it has none. */
 export function laneNameFromPrompt(prompt: string): string {
   const words = prompt
     .toLowerCase()
@@ -94,7 +94,7 @@ export function laneNameFromPrompt(prompt: string): string {
     .split(/[^a-z0-9]+/)
     .filter((word) => word !== "" && !FILLER.has(word));
   const name = suggestLaneName(words.slice(0, 4).join(" "));
-  return name === "" || name === "main" ? "new-lane" : name;
+  return name === "main" ? "" : name;
 }
 
 /**
@@ -103,8 +103,8 @@ export function laneNameFromPrompt(prompt: string): string {
  */
 export function laneSetupPrompt(laneName: string, prompt: string): string {
   return [
-    `Lanes aren't set up for this project yet. Set them up first, with the \`lanes\` skill (its "Started from T3" section).`,
-    `Don't start the task below. Set it aside, and when lanes work, create the lane \`${laneName}\` for it.`,
+    `I want to do the task below in a new lane, but this project doesn't have lanes yet. Help me set them up first: show me your plan and wait for my OK before changing anything.`,
+    `Then create the lane \`${laneName}\` and stop there, so I can choose where to start the task. Use the \`lanes\` skill.`,
     `**Task for later:**`,
     prompt,
   ].join("\n\n");
@@ -114,9 +114,9 @@ export function laneSetupPrompt(laneName: string, prompt: string): string {
 export function laneConfigurePrompt(hasRecipe: boolean): string {
   return hasRecipe
     ? // oxlint-disable-next-line t3code/no-untranslated-copy -- a prompt for the agent
-      `Help me change how lanes work in this project, with the \`lanes\` skill (its "Started from T3" section). Show me the current setup first, then ask what I want to change.`
+      `Show me how lanes are set up in this project, then ask what I'd like to change. Wait for my OK before changing anything. Use the \`lanes\` skill.`
     : // oxlint-disable-next-line t3code/no-untranslated-copy -- a prompt for the agent
-      `Set up lanes for this project, with the \`lanes\` skill (its "Started from T3" section). There is no task waiting.`;
+      `Help me set up lanes for this project, so several threads can work on it at once without getting in each other's way. Look at what each lane would need of its own, then show me your plan and wait for my OK before changing anything. Use the \`lanes\` skill.`;
 }
 
 const LANE_GROUP_PREFIX = "lane-";

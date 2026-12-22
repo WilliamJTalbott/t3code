@@ -78,13 +78,13 @@ describe("new lanes", () => {
     expect(projectTakesLanes(null, "/Users/me/Projects/personal/blog")).toBe(false);
   });
 
-  it("names a lane after its prompt", () => {
+  it("suggests a name from the prompt", () => {
     expect(laneNameFromPrompt("Can you please fix the header's nav on mobile?")).toBe(
       "fix-headers-nav-mobile",
     );
-    expect(laneNameFromPrompt("https://example.com/a/b")).toBe("new-lane");
-    expect(laneNameFromPrompt("main")).toBe("new-lane");
-    expect(laneNameFromPrompt("")).toBe("new-lane");
+    expect(laneNameFromPrompt("https://example.com/a/b")).toBe("");
+    expect(laneNameFromPrompt("main")).toBe("");
+    expect(laneNameFromPrompt("")).toBe("");
     expect(laneNameProblem(laneNameFromPrompt(`${"long".repeat(30)} words`))).toBeNull();
   });
 

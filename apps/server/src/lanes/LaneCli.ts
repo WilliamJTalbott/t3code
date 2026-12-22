@@ -23,11 +23,12 @@ import * as ProcessRunner from "../processRunner.ts";
 const LANE_COMMAND = "lane";
 /** Exit status `lane` uses when the project has no recipe yet. */
 const NO_RECIPE_EXIT = 3;
-/** Exit statuses of `lane land`. */
-const LAND_FAILURES: Partial<Record<number, LaneCommandError["failure"]>> = {
+/** Other exit statuses of `lane` with a meaning: 4 to 6 from `land`, 7 from `new --fresh`. */
+const EXIT_FAILURES: Partial<Record<number, LaneCommandError["failure"]>> = {
   4: "conflicts",
   5: "check_failed",
   6: "main_busy",
+  7: "name_taken",
 };
 const LIST_TIMEOUT: Duration.Input = "60 seconds";
 // Setup may install dependencies.
@@ -99,13 +100,13 @@ const make = Effect.gen(function* () {
       Effect.flatMap((output) => {
         if (output.code === 0) return Effect.succeed(output);
         const detail = laneMessage(output.stderr) || `lane ${args[0]} failed`;
-        const landFailure = output.code === null ? undefined : LAND_FAILURES[output.code];
+        const exitFailure = output.code === null ? undefined : EXIT_FAILURES[output.code];
         return Effect.fail(
           new LaneCommandError({
             failure:
               output.code === NO_RECIPE_EXIT
                 ? "no_recipe"
-                : (landFailure ?? (/uncommitted changes/.test(detail) ? "has_changes" : "failed")),
+                : (exitFailure ?? (/uncommitted changes/.test(detail) ? "has_changes" : "failed")),
             detail,
           }),
         );
@@ -144,7 +145,7 @@ const make = Effect.gen(function* () {
     const url = /url: (\S+)/.exec(output.stderr)?.[1] ?? null;
     if (path.length === 0)
       return yield* new LaneCommandError({ failure: "failed", detail: "`lane new` gave no path." });
-    // `--fresh` may have numbered the name; the folder is the lane's name.
+    // An older `lane` numbers a taken name; the folder is the lane's name.
     const name = path.slice(path.lastIndexOf("/") + 1);
     return { name, path, branch: name, url };
   });

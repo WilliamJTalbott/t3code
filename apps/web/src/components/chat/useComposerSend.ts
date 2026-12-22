@@ -113,6 +113,8 @@ import {
 import { environmentServerConfigsAtom, serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { laneNameFromPrompt, laneSetupPrompt, projectTakesLanes } from "../../lanes";
+import { askLaneName } from "../../laneDialogStore";
+import { readNewLaneName, setNewLaneName } from "../../newLaneNameStore";
 import { createLane, loadProjectLanes, readProjectLanes } from "../../state/lanes";
 import { startComposerTurn, threadEnvironment } from "../../state/threads";
 import { vcsEnvironment } from "../../state/vcs";
@@ -1163,6 +1165,7 @@ export function useComposerSend(input: ComposerSendInput) {
     // Lanes (Maker fork): where the project takes lanes, a new worktree is a new lane, which the
     // `lane` command makes from its own base once the message shows as sending.
     let startsLane = false;
+    let laneName = "";
     if (
       (missingWorktreeBaseBranch || baseBranchForWorktree !== null) &&
       multipleModelSelections === null &&
@@ -1191,6 +1194,27 @@ export function useComposerSend(input: ComposerSendInput) {
         return;
       }
       startsLane = projectTakesLanes(lanes, activeProject.workspaceRoot);
+      if (startsLane) {
+        // The user names every lane. A draft can get here without one, e.g. when new threads
+        // start in a new lane by default.
+        const given = readNewLaneName(threadIdForSend);
+        const taken = lanes.lanes.some((lane) => lane.name === given);
+        let name = given;
+        if (given === null || taken) {
+          sendInFlightRef.current = true;
+          name = await askLaneName({
+            environmentId,
+            cwd: activeProject.workspaceRoot,
+            projectId: activeProject.id,
+            suggestion: given ?? laneNameFromPrompt(messageTextForSend),
+          }).finally(() => {
+            sendInFlightRef.current = false;
+          });
+        }
+        if (name === null) return;
+        setNewLaneName(threadIdForSend, name);
+        laneName = name;
+      }
       if (
         composerDraftContentChanged(
           draftBeforeLanes,
@@ -1655,7 +1679,6 @@ export function useComposerSend(input: ComposerSendInput) {
       : null;
     // Keep new-thread flows from reusing this draft while attachments and worktree setup settle.
     if (sentDraftThreadRef) markPromotedDraftThreadByRef(sentDraftThreadRef);
-    const laneName = laneNameFromPrompt(messageTextForSend);
     const lanePromise = startsLane
       ? createLane(environmentId, activeProject.workspaceRoot, laneName, { fresh: true })
       : null;
@@ -1749,6 +1772,8 @@ export function useComposerSend(input: ComposerSendInput) {
       });
       if (moved._tag === "Failure") failure = moved;
     }
+
+    if (lane) setNewLaneName(threadIdForSend, null);
 
     let backgroundDraftOpened = false;
     let turnStartSucceeded = false;
@@ -1874,6 +1899,7 @@ export function useComposerSend(input: ComposerSendInput) {
         failure = startResult;
       } else {
         turnStartSucceeded = true;
+        if (setsUpLanes) setNewLaneName(threadIdForSend, null);
         if (isSkillReloadCommand(trimmed)) {
           void refreshProviders({
             environmentId,
@@ -1953,6 +1979,15 @@ export function useComposerSend(input: ComposerSendInput) {
           });
         }
         clearBackgroundDraftSubmissionByRef(scopeThreadRef(environmentId, threadIdForSend));
+      }
+      if (madeLane?.ok === false && madeLane.failure === "name_taken") {
+        void askLaneName({
+          environmentId,
+          cwd: activeProject.workspaceRoot,
+          projectId: activeProject.id,
+          suggestion: laneName,
+          refused: madeLane.message,
+        }).then((name) => setNewLaneName(threadIdForSend, name));
       }
       // Only an acknowledged send replaces its optimistic row, so a failed one leaves here.
       setOptimisticUserMessages((existing) => {

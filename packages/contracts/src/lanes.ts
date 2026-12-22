@@ -52,7 +52,7 @@ export type LanesListResult = typeof LanesListResult.Type;
 export const LaneCreateInput = Schema.Struct({
   cwd: TrimmedNonEmptyString,
   name: LaneName,
-  /** Always a new lane: a taken name gets a number, so the result's name can differ. */
+  /** Only a new lane: a taken name fails with `name_taken`. */
   fresh: Schema.optional(Schema.Boolean),
 });
 export type LaneCreateInput = typeof LaneCreateInput.Type;
@@ -100,6 +100,8 @@ export const LaneCommandFailure = Schema.Literals([
   "check_failed",
   /** Main's checkout can't take the work (changes in the way, or diverged from origin). */
   "main_busy",
+  /** A `fresh` lane's name has a lane, folder or branch already. */
+  "name_taken",
   "failed",
 ]);
 export type LaneCommandFailure = typeof LaneCommandFailure.Type;
