@@ -1,9 +1,11 @@
-import { describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 
-vi.mock("./markdownStatusMarks.css", () => ({}));
-
-const { rehypeStatusMarks, STATUS_ASK_CLASS_NAME, STATUS_FAIL_CLASS_NAME, STATUS_OK_CLASS_NAME } =
-  await import("./markdownStatusMarks");
+import {
+  rehypeStatusMarks,
+  STATUS_ASK_CLASS_NAME,
+  STATUS_FAIL_CLASS_NAME,
+  STATUS_OK_CLASS_NAME,
+} from "./markdownStatusMarks";
 
 type Node = {
   type?: string;
