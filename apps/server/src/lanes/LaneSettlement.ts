@@ -1,12 +1,11 @@
 // Maker fork: a retired lane settles its threads, whoever retired it: T3's own buttons, an agent
 // running `lane land`, the terminal or `lane gc`. The lane's folder going away is the only signal
 // `lane` leaves, so this watches for that.
-import {
-  CommandId,
-  type OrchestrationV2DomainEvent,
-  type OrchestrationV2ThreadShell,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { CommandId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2DomainEvent,
+  OrchestrationV2ThreadShell,
+} from "@t3tools/contracts/orchestrationV2";
 import * as Cause from "effect/Cause";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";

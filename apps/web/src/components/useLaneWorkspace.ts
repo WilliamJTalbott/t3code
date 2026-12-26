@@ -5,7 +5,8 @@
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import type { EnvironmentId, LaneInfo, ProjectId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { LaneInfo } from "@t3tools/contracts/lanes";
 import { useGT, useMessages } from "gt-react";
 import { FolderIcon } from "lucide-react";
 

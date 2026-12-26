@@ -4,7 +4,8 @@
  */
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import type { EnvironmentId, LaneInfo, ProjectId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { LaneInfo } from "@t3tools/contracts/lanes";
 import { create } from "zustand";
 
 import { isLanePath, projectTakesLanes } from "./lanes";

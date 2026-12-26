@@ -3,12 +3,9 @@
  * command keeps at `<main's parent>/.lanes/<repo>/<name>`. These helpers only read paths; T3
  * never makes or deletes a lane's folder itself.
  */
-import {
-  LANE_NAME_PATTERN,
-  type LanesListResult,
-  type ProjectIconColor,
-  type ThreadGroup,
-} from "@t3tools/contracts";
+import { LANE_NAME_PATTERN, type LanesListResult } from "@t3tools/contracts/lanes";
+import type { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
+import type { ProjectIconColor } from "@t3tools/contracts/project";
 
 const LANE_PATH = /^(.*)\/\.lanes\/([^/]+)\/([a-z0-9][a-z0-9-]{0,39})$/;
 

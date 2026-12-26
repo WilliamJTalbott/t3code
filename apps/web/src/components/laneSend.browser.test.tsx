@@ -1,14 +1,13 @@
 /** Lanes (Maker fork): what "New lane" and "Configure lanes…" start, over a fake socket. */
 import { createMemoryHistory } from "@tanstack/react-router";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { LaneCommandError, type LaneCreateInput } from "@t3tools/contracts/lanes";
 import {
-  LaneCommandError,
   ORCHESTRATION_V2_WS_METHODS,
-  ThreadId,
-  WS_METHODS,
-  type LaneCreateInput,
   type OrchestrationV2ThreadLaunchInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import type * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

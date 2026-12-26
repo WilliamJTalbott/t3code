@@ -6,7 +6,7 @@ import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environ
 import { threadRuntimeCanArchive } from "@t3tools/client-runtime/state/models";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type { LaneCreateResult } from "@t3tools/contracts";
+import type { LaneCreateResult } from "@t3tools/contracts/lanes";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 import { GitBranchIcon, GitBranchMinusIcon, PlaneLandingIcon } from "lucide-react";

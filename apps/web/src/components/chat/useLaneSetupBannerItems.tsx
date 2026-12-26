@@ -2,7 +2,7 @@
  * Lanes (Maker fork): says, before sending, that "New lane" will set lanes up first because the
  * project has no lane recipe yet.
  */
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { useGT } from "gt-react";
 import { FolderCogIcon } from "lucide-react";
 

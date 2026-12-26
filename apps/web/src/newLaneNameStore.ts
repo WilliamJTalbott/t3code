@@ -2,7 +2,7 @@
  * Lanes (Maker fork): the name the user gave a new thread's lane, kept until its first message
  * makes the lane. By thread id, and saved like the draft it belongs to.
  */
-import type { ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
