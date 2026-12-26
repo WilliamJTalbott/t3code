@@ -1,10 +1,7 @@
 /* oxlint-disable t3code/no-untranslated-copy -- maker fork: English-only, never sent upstream */
-import {
-  MAX_SCRIPT_ID_LENGTH,
-  type EnvironmentId,
-  type ProjectScript,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ProjectScript } from "@t3tools/contracts/project";
 import { projectScriptTerminalInput, resolveProjectScripts } from "@t3tools/shared/projectScripts";
 import { PlayIcon } from "lucide-react";
 
@@ -20,14 +17,6 @@ import { useProjects, useThreadShell } from "~/state/entities";
 // Maker fork: `[label](t3-action:<script-id>)` in a message is a small button that runs that
 // project action in a side-panel terminal of its own. Clicking again reruns it there, and the
 // terminal closes when the command succeeds.
-
-const ACTION_HREF_PATTERN = /^t3-action:([a-z0-9][a-z0-9-]*)$/;
-
-/** The script id a `t3-action:<id>` href names, or null. */
-export function parseProjectActionHref(href: string): string | null {
-  const id = ACTION_HREF_PATTERN.exec(href)?.[1];
-  return id && id.length <= MAX_SCRIPT_ID_LENGTH ? id : null;
-}
 
 /** Types the command so the shell exits after it succeeds; after a failure it stays to read. */
 export function projectActionTerminalInput(command: string): string {

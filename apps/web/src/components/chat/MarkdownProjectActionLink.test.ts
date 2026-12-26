@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import {
-  parseProjectActionHref,
-  projectActionLabel,
-  projectActionTerminalInput,
-} from "./MarkdownProjectActionLink";
+import { projectActionLabel, projectActionTerminalInput } from "./MarkdownProjectActionLink";
+import { parseProjectActionHref } from "./projectActionHref";
 
 describe("parseProjectActionHref", () => {
   it("reads a script id", () => {
