@@ -103,10 +103,8 @@ import { Link } from "@tanstack/react-router";
 import { AssistantCitationEmbed } from "./chat/AssistantCitationChip";
 import { MarkdownThreadLink, threadLinkOrigins } from "./chat/MarkdownThreadLink";
 import { artifactTemplateFromHastProperties } from "@t3tools/shared/codexArtifactTemplates";
-import {
-  MarkdownProjectActionLink,
-  parseProjectActionHref,
-} from "./chat/MarkdownProjectActionLink";
+import { MarkdownProjectActionLink } from "./chat/MarkdownProjectActionLink";
+import { parseProjectActionHref } from "./chat/projectActionHref";
 import { openLinkLabel, parseOpenLinkHref } from "./chat/markdownOpenLink";
 import {
   MARKDOWN_PILL_CLASS_NAME,
