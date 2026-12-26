@@ -4,14 +4,14 @@
  * when the window comes back, and after every lane action.
  */
 import { createEnvironmentRpcCommand } from "@t3tools/client-runtime/state/runtime";
-import {
-  type EnvironmentId,
-  type LaneCommandFailure,
-  type LaneCreateResult,
-  type LaneLandResult,
-  type LanesListResult,
-  WS_METHODS,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type {
+  LaneCommandFailure,
+  LaneCreateResult,
+  LaneLandResult,
+  LanesListResult,
+} from "@t3tools/contracts/lanes";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import { useEffect, useSyncExternalStore } from "react";
 
 import { connectionAtomRuntime } from "../connection/runtime";
