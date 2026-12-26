@@ -1,7 +1,8 @@
-import { CommandId, EnvironmentId, ThreadId } from "@t3tools/contracts";
+/* oxlint-disable t3code/no-mock-soup-in-tests -- maker fork: spies on the state hooks, never sent upstream */
+import { CommandId, EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import * as DateTime from "effect/DateTime";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 

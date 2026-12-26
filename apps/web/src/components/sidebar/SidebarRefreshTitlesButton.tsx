@@ -1,6 +1,6 @@
 /* oxlint-disable t3code/no-untranslated-copy -- maker fork: English-only, never sent upstream */
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import { useMessages } from "gt-react";
 import { useState } from "react";
 
